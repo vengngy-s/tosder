@@ -1,5 +1,5 @@
 -- What an activity should cost, and whether it is booked. Null means nobody has said.
-alter table public.activities drop column estimated_cost;
+-- Every kind of activity can have a cost, so it lives here. activities.estimated_cost is unused.
 alter table public.itinerary_items
   add column estimated_cost numeric(14,2) check (estimated_cost >= 0),
   add column estimated_currency char(3) check (estimated_currency ~ '^[A-Z]{3}$'),
