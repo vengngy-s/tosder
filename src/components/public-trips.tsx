@@ -5,6 +5,7 @@ import { countryName } from "@/lib/countries";
 import { formatDates } from "@/lib/dates";
 import { db, type PublicTrip } from "@/lib/db";
 import { EmptyState } from "./page-parts";
+import { PhotoCreditsLink } from "./photo-credits-link";
 import { TripCover } from "./trip-cover";
 
 export function PublicTrips() {
@@ -22,10 +23,11 @@ export function PublicTrips() {
   if (trips === "failed") return <p role="alert">Trips didn&apos;t load. Check your connection and refresh the page.</p>;
   if (!trips.length) return <EmptyState icon={Compass} title="No published trips yet">Trips that travellers choose to make public will appear here.</EmptyState>;
   return (
+    <>
     <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {trips.map((trip) => (
         <li key={trip.id} className="overflow-hidden rounded-2xl border border-line bg-card">
-          <TripCover id={trip.id} className="h-32 w-full" />
+          <TripCover trip={trip} className="h-44 w-full" />
           <div className="p-5">
             <h2 className="break-words text-xl font-bold">{trip.title}</h2>
             <p className="mt-1 text-muted">{[countryName(trip.country_code), formatDates(trip.start_date, trip.end_date)].filter(Boolean).join(", ")}</p>
@@ -35,5 +37,7 @@ export function PublicTrips() {
         </li>
       ))}
     </ul>
+    <PhotoCreditsLink />
+    </>
   );
 }

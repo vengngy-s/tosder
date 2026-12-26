@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("a trip from start to finish", async ({ page, browser }, info) => {
+  await page.route("**/upload.wikimedia.org/**", (route) => route.fulfill({ path: "public/icon-512.png" }));
   page.on("response", (response) => { if (response.status() >= 400) console.log(`[browser] ${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`); });
   page.on("pageerror", (error) => console.log(`[browser] ${error.message}`));
   const mark = `${info.project.name} ${Date.now()}`;
@@ -28,6 +29,17 @@ test("a trip from start to finish", async ({ page, browser }, info) => {
   await title(`Kampot ${mark}`);
   await expect(page.getByText("Private")).toBeVisible();
   await expect(page.getByText("Upcoming")).toBeVisible();
+
+  // A real photo of the place, with its photographer. If it can't load, the drawing stays and the credit goes.
+  await expect(page.getByRole("img", { name: "Kampot" })).toHaveAttribute("src", /upload\.wikimedia\.org.*Kampot/);
+  await expect(page.getByRole("link", { name: "Photo: Marcin Konsek, CC BY-SA 4.0" })).toBeVisible();
+
+  const wikimedia = "**/upload.wikimedia.org/**";
+  await page.route(wikimedia, (route) => route.abort());
+  await page.reload();
+  await title(`Kampot ${mark}`);
+  await expect(page.getByRole("link", { name: "Photo: Marcin Konsek, CC BY-SA 4.0" })).toHaveCount(0);
+  await page.route(wikimedia, (route) => route.fulfill({ path: "public/icon-512.png" }));
 
   // Destinations: add, reorder, edit, remove.
   for (const place of ["Kampot", "Kep"]) {

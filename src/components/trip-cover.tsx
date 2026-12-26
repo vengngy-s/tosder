@@ -1,3 +1,8 @@
+"use client";
+import { useState } from "react";
+import { type Photo, tripPhoto } from "@/lib/photos";
+import type { Trip } from "@/lib/trips";
+
 const palettes = [
   { sky: "#bfe3f2", sun: "#ffe08a", far: "#7fb0c9", near: "#4d8f7c", ground: "#8dbb58" },
   { sky: "#ffd9b8", sun: "#ff8f5a", far: "#c98a8f", near: "#7c5f86", ground: "#4f4a78" },
@@ -6,13 +11,13 @@ const palettes = [
   { sky: "#1f3560", sun: "#f6efd4", far: "#33548a", near: "#264273", ground: "#182c50" },
 ];
 
-/** A landscape drawn from the trip's ID, so each trip keeps its own look until it has a photo. */
-export function TripCover({ id, className = "" }: { id: string; className?: string }) {
+/** A landscape drawn from the trip's ID. It shows while the photo loads, or when there is none. */
+function Drawing({ id }: { id: string }) {
   const seed = parseInt(id.replace(/-/g, "").slice(-6), 16) || 0;
   const { sky, sun, far, near, ground } = palettes[seed % palettes.length];
   const shift = (seed >> 4) % 90;
   return (
-    <svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden>
+    <svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" className="size-full" aria-hidden>
       <path fill={sky} d="M0 0h400v180H0z" />
       <circle cx={90 + shift * 2.4} cy="64" r="26" fill={sun} />
       <path fill={far} d={`M0 ${104 - shift / 6}q60-44 120-8 50-${40 + shift / 3} 130 4 60-34 150-6v90H0z`} />
@@ -20,5 +25,40 @@ export function TripCover({ id, className = "" }: { id: string; className?: stri
       <path fill={ground} d="M0 150q200-16 400 0v30H0z" />
       <path fill="#fff" opacity=".75" d={`M${170 + shift / 2} 148q-14 8 2 14t-22 18h44q0-12 4-18t-16-14z`} />
     </svg>
+  );
+}
+
+/** `sizes` says how wide the photo is shown, so the browser fetches no more than it needs. */
+export function PlacePhoto({ photo, sizes, className = "", children }: { photo: Photo; sizes: string; className?: string; children?: React.ReactNode }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <>
+      {/* Plain img: a static site has no server to resize images, and Wikimedia already does. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={photo.sizes[Math.min(1, photo.sizes.length - 1)].src} srcSet={photo.sizes.map(({ src, width }) => `${src} ${width}w`).join(", ")} sizes={sizes}
+        alt={photo.place} loading="lazy" decoding="async" onError={() => setFailed(true)} className={`object-cover ${className}`} />
+      {children}
+    </>
+  );
+}
+
+type Props = { trip: Pick<Trip, "id" | "title" | "country_code"> & { destinations?: Trip["destinations"] }; sizes?: string; credit?: boolean; className?: string };
+
+export function TripCover({ trip, sizes = "(min-width: 1280px) 25rem, (min-width: 640px) 50vw, 100vw", credit, className = "" }: Props) {
+  const photo = tripPhoto(trip);
+  return (
+    <div className={`relative overflow-hidden ${className}`}>
+      <Drawing id={trip.id} />
+      {photo && (
+        <PlacePhoto key={photo.page} photo={photo} sizes={sizes} className="absolute inset-0 size-full">
+          {credit && (
+            <p className="absolute bottom-0 left-0 max-w-[62%] rounded-tr-lg bg-black/65 px-3 py-1.5 text-xs text-white sm:max-w-[70%] sm:text-sm">
+              <span className="font-semibold">{photo.place}</span> <a href={photo.page} target="_blank" rel="noopener noreferrer" className="break-words underline">Photo: {photo.by}, {photo.licence}</a>
+            </p>
+          )}
+        </PlacePhoto>
+      )}
+    </div>
   );
 }

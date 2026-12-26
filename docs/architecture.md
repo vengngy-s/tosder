@@ -45,6 +45,8 @@ the code is public. Every permission is therefore enforced inside the database.
 - **Currencies:** every amount keeps the currency it was typed in. Totals use the trip's main currency and the rates people enter
   for that trip. An amount without a rate is left out, and the page says so.
 - **Planned amounts:** a category's own amount replaces the estimates of its activities.
+- **Covers:** `src/lib/photo-list.ts` lists checked photos on Wikimedia Commons, loaded straight from there. `src/lib/photos.ts` picks one
+  by the trip's name, stops or country. A drawing stands in when there is none. Always credit them: `/photo-credits` lists them all.
 - **Trip addresses** look like `/trips/view/?id=…`, because GitHub Pages can only serve pages that exist at build time.
 - **Language:** English only.
 - **Migrations** are applied to Neon by hand, to `test` first and then `production`. Refresh the Data API afterwards

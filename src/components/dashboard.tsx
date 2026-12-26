@@ -5,6 +5,7 @@ import { listTrips, type Trip } from "@/lib/trips";
 import { Loading, LoadFailed } from "./load-states";
 import { EmptyState, PageHeader } from "./page-parts";
 import { RequireUser } from "./session-provider";
+import { PhotoCreditsLink } from "./photo-credits-link";
 import { TripCard } from "./trip-card";
 import { NewTripLink } from "./trip-list";
 import { useLoad } from "./use-load";
@@ -56,6 +57,7 @@ function Overview({ userId }: { userId: string }) {
           <ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">{group.trips.map((trip) => <TripCard key={trip.id} trip={trip} />)}</ul>
         </section>
       ))}
+      {groups.length > 0 && <PhotoCreditsLink />}
     </div>
   );
 }
