@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 // Runs the real migrations on an in-memory Postgres. Only Neon's own parts are stand-ins.
 let db: PGlite;
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const people = { owner: id(1), editor: id(2), viewer: id(3), outsider: id(4), unverified: id(5) };
+const people = { owner: id(1), editor: id(2), viewer: id(3), outsider: id(4), stranger: id(5) };
 type Person = keyof typeof people | "visitor";
 const trip = id(10), published = id(11), day = id(20), expense = id(30);
 
@@ -28,8 +28,8 @@ beforeAll(async () => {
     create table neon_auth."user" (id uuid primary key, name text, email text, "emailVerified" boolean, image text);`);
   for (const file of readdirSync("db/migrations").sort()) await db.exec(readFileSync(`db/migrations/${file}`, "utf8"));
   for (const [name, uid] of Object.entries(people)) {
-    await db.query(`insert into neon_auth."user" values ($1, $2, $3, $4, null)`, [uid, name === "viewer" ? " " : name, `${name}@example.com`, name !== "unverified"]);
-    if (name !== "unverified") await as(name as Person, "select * from start_session()");
+    await db.query(`insert into neon_auth."user" values ($1, $2, $3, $4, null)`, [uid, name === "viewer" ? " " : name, `${name}@example.com`, false]);
+    if (name !== "stranger") await as(name as Person, "select * from start_session()");
   }
   await as("owner", `insert into trips (id, owner_id, title) values ('${trip}', '${people.owner}', 'Kampot'), ('${published}', '${people.owner}', 'Angkor')`);
   await as("owner", `update trips set visibility = 'public' where id = '${published}'`);
@@ -47,7 +47,12 @@ describe("accounts", () => {
     expect(await as("owner", `select display_name from user_profiles where user_id = '${people.owner}'`)).toEqual([{ display_name: "owner" }]);
     expect(await as("viewer", `select display_name from user_profiles where user_id = '${people.viewer}'`)).toEqual([{ display_name: "viewer" }]);
   });
-  it("needs a confirmed email", async () => expect(await count("unverified", "select * from start_session()")).toBe("refused"));
+  it("needs a real account, but not a confirmed email", async () => {
+    expect(await count("visitor", "select * from start_session()")).toBe("refused");
+    expect(await count("stranger", "select * from start_session()")).toBe(1);
+    await db.exec(`delete from neon_auth."user" where id = '${people.stranger}'`);
+    expect(await count("stranger", "select * from start_session()")).toBe("refused");
+  });
   it("lets people edit only their own profile", async () => {
     expect(await count("editor", `update user_profiles set bio = 'Hi' where user_id = '${people.editor}'`)).toBe(1);
     expect(await count("editor", `update user_profiles set bio = 'Hacked' where user_id = '${people.owner}'`)).toBe(0);

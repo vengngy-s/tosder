@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AuthError, confirmEmail, resetPassword, sendCode, signIn, signUp } from "@/lib/session";
+import { resetPassword, sendResetCode, signIn, signUp } from "@/lib/session";
 import { Field, Form } from "./form";
 import { useSession } from "./session-provider";
 
@@ -18,37 +18,12 @@ function useLeaveWhenSignedIn() {
   useEffect(() => { if (status === "signed-in" || status === "failed") router.replace("/dashboard"); }, [status, router]);
 }
 
-function ConfirmEmail({ address }: { address: string }) {
-  const [sent, setSent] = useState("");
-  return (
-    <>
-      <Title>Check your email</Title>
-      <p className="mb-6 text-muted">We sent a code to <strong className="break-all text-ink">{address}</strong>. If you can&apos;t find it, check your spam folder.</p>
-      <Form submit="Confirm email" action={(values) => confirmEmail(address, values.code)}>{code}</Form>
-      <button type="button" className="mt-6 min-h-11 font-semibold text-forest underline"
-        onClick={() => sendCode(address, "email-verification").then(() => setSent("A new code is on its way."), (error: Error) => setSent(error.message))}>
-        Send a new code
-      </button>
-      <p role="status" className="text-muted">{sent}</p>
-    </>
-  );
-}
-
 export function SignInForm() {
-  const [unconfirmed, setUnconfirmed] = useState("");
   useLeaveWhenSignedIn();
-  if (unconfirmed) return <ConfirmEmail address={unconfirmed} />;
   return (
     <>
       <Title>Welcome back</Title>
-      <Form submit="Sign in" action={async (values) => {
-        try {
-          await signIn(values.email, values.password);
-        } catch (error) {
-          if (!(error instanceof AuthError) || error.code !== "EMAIL_NOT_VERIFIED") throw error;
-          setUnconfirmed(values.email);
-        }
-      }}>
+      <Form submit="Sign in" action={(values) => signIn(values.email, values.password)}>
         {email}
         <Field label="Password" name="password" type="password" autoComplete="current-password" required />
       </Form>
@@ -59,15 +34,11 @@ export function SignInForm() {
 }
 
 export function SignUpForm() {
-  const [created, setCreated] = useState("");
   useLeaveWhenSignedIn();
-  if (created) return <ConfirmEmail address={created} />;
   return (
     <>
       <Title>Create your account</Title>
-      <Form submit="Create account" action={async (values) => {
-        if (await signUp(values.name.trim(), values.email, values.password)) setCreated(values.email);
-      }}>
+      <Form submit="Create account" action={(values) => signUp(values.name.trim(), values.email, values.password)}>
         <Field label="Name" name="name" autoComplete="name" required maxLength={80} />
         {email}
         <Field label="Password" name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} hint="At least 8 characters" />
@@ -104,7 +75,7 @@ export function ResetPasswordForm() {
   return (
     <>
       <Title>Reset your password</Title>
-      <Form submit="Send code" action={async (values) => { await sendCode(values.email, "forget-password"); setAddress(values.email); }}>{email}</Form>
+      <Form submit="Send code" action={async (values) => { await sendResetCode(values.email); setAddress(values.email); }}>{email}</Form>
       <Aside><Link href="/sign-in">Back to sign in</Link></Aside>
     </>
   );
