@@ -2,6 +2,7 @@
 import { CalendarDays, Eye, MapPin, Pencil, Trash2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { loadMoney } from "@/lib/budget";
 import { countryName } from "@/lib/countries";
 import { daysBetween, formatDates } from "@/lib/dates";
 import { deleteTrip, getTripAccess, visibilityLabel } from "@/lib/trips";
@@ -22,13 +23,19 @@ export function TripView() {
   return <RequireUser>{(user) => <Details id={id} userId={user.user_id} />}</RequireUser>;
 }
 
+/** Loaded together, so nothing moves down the page after it appears. */
+async function load(id: string, userId: string) {
+  const access = await getTripAccess(id, userId);
+  return access && { ...access, money: await loadMoney(id) };
+}
+
 function Details({ id, userId }: { id: string; userId: string }) {
   const router = useRouter();
-  const result = useLoad(() => getTripAccess(id, userId), `${id} ${userId}`);
+  const result = useLoad(() => load(id, userId), `${id} ${userId}`);
   if (result.status === "loading") return <Loading />;
   if (result.status === "failed") return <LoadFailed what="This trip" retry={() => void result.reload()} />;
   if (!result.data) return <TripNotFound />;
-  const { trip, isOwner, canEdit, ownerName } = result.data;
+  const { trip, isOwner, canEdit, ownerName, money } = result.data;
   const days = trip.start_date && trip.end_date ? daysBetween(trip.start_date, trip.end_date) + 1 : null;
   const facts = [
     { icon: CalendarDays, label: "Dates", value: `${formatDates(trip.start_date, trip.end_date)}${days ? `, ${days} ${days === 1 ? "day" : "days"}` : ""}` },
@@ -67,8 +74,8 @@ function Details({ id, userId }: { id: string; userId: string }) {
           </dl>
         </div>
       </section>
-      <PlanSummary trip={trip} canEdit={canEdit} />
-      <BudgetSummary trip={trip} canEdit={canEdit} />
+      <PlanSummary trip={trip} items={money.items} canEdit={canEdit} />
+      <BudgetSummary trip={trip} money={money} canEdit={canEdit} />
       <Destinations trip={trip} canEdit={canEdit} reload={result.reload} />
     </div>
   );

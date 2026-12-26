@@ -1,5 +1,5 @@
 "use client";
-import { LayoutGrid, List, Luggage, Plus, UsersRound } from "lucide-react";
+import { FileSpreadsheet, LayoutGrid, List, Luggage, Plus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { countryName } from "@/lib/countries";
@@ -24,6 +24,13 @@ const matches = (trip: Trip, search: string) =>
 
 export const NewTripLink = () => <Link href="/trips/new" className="btn btn-primary gap-2"><Plus size={20} aria-hidden />New trip</Link>;
 
+const Actions = () => (
+  <div className="flex flex-wrap gap-3">
+    <NewTripLink />
+    <Link href="/trips/import" className="btn btn-quiet gap-2 border border-line"><FileSpreadsheet size={20} aria-hidden />Import from Excel</Link>
+  </div>
+);
+
 export function TripList({ kind }: { kind: "mine" | "group" }) {
   return <RequireUser>{(user) => <Trips kind={kind} userId={user.user_id} />}</RequireUser>;
 }
@@ -37,7 +44,7 @@ function Trips({ kind, userId }: { kind: "mine" | "group"; userId: string }) {
 
   const mine = kind === "mine";
   const header = mine
-    ? <PageHeader title="My Trips" action={<NewTripLink />}>Every trip you create, from a day out to a long journey.</PageHeader>
+    ? <PageHeader title="My Trips" action={<Actions />}>Every trip you create, from a day out to a long journey.</PageHeader>
     : <PageHeader title="Group Trips">Trips that friends and family have invited you to.</PageHeader>;
   if (trips.status === "loading") return <>{header}<Loading /></>;
   if (trips.status === "failed") return <>{header}<LoadFailed what="Your trips" retry={() => void trips.reload()} /></>;
@@ -48,7 +55,7 @@ function Trips({ kind, userId }: { kind: "mine" | "group"; userId: string }) {
       <>
         {header}
         {mine
-          ? <EmptyState icon={Luggage} title="No trips yet" action={<NewTripLink />}>Start with a name. You can add dates and destinations whenever you know them.</EmptyState>
+          ? <EmptyState icon={Luggage} title="No trips yet">Start with a name. You can add dates and destinations whenever you know them.</EmptyState>
           : <EmptyState icon={UsersRound} title="No group trips yet">When you join someone&apos;s trip, it will appear here.</EmptyState>}
       </>
     );
