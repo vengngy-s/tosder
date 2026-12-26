@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #12312c;
+  --color-muted: #536b65;
+  --color-line: #d5e0dc;
+  --color-paper: #f2f6f4;
+  --color-card: #ffffff;
+  --color-forest: #0f5a4c;
+  --color-forest-deep: #0a4339;
+  --color-mist: #cfe8e4;
+  --color-cap: #ffc62b;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-figtree), sans-serif;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-forest);
+  outline-offset: 3px;
+}
+
+@utility btn {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.625rem;
+  padding-inline: 1.25rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 150ms;
+}
+@utility btn-primary {
+  background: var(--color-forest);
+  color: white;
+  &:hover { background: var(--color-forest-deep); }
+}
+@utility btn-quiet {
+  background: white;
+  color: var(--color-ink);
+  &:hover { background: var(--color-mist); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+}
