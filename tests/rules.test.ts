@@ -15,7 +15,7 @@ async function as(person: Person, sql: string) {
     await tx.query("select set_config('test.uid', $1, true)", [person === "visitor" ? "" : people[person]]);
     await tx.exec(`set local role ${person === "visitor" ? "anonymous" : "authenticated"}`);
     const result = await tx.query<Record<string, unknown>>(sql);
-    return result.rows.length ? result.rows : Array.from({ length: result.affectedRows ?? 0 }, () => ({}));
+    return result.rows.length ? result.rows : Array.from({ length: result.affectedRows ?? 0 }, (): Record<string, unknown> => ({}));
   });
 }
 const count = async (person: Person, sql: string) => as(person, sql).then((rows) => rows.length, () => "refused" as const);
@@ -123,6 +123,34 @@ describe("trip permissions", () => {
     await db.exec(`insert into trip_members values ('${gone}', '${people.viewer}', 'viewer')`);
     expect(await count("owner", `update trips set deleted_at = now() where id = '${gone}'`)).toBe(1);
     expect(await count("viewer", `select * from trips where id = '${gone}'`)).toBe(0);
+  });
+});
+
+describe("trips", () => {
+  const [draft, open, first, second] = [id(40), id(41), id(50), id(51)];
+  it("stamps the publishing time only on public trips", async () => {
+    await as("owner", `insert into trips (id, owner_id, title, visibility) values ('${draft}', '${people.owner}', 'Draft', 'private'), ('${open}', '${people.owner}', 'Open', 'public')`);
+    const rows = await as("owner", `select published_at is not null as published from trips where id in ('${draft}', '${open}') order by id`);
+    expect(rows).toEqual([{ published: false }, { published: true }]);
+    expect(await count("editor", `insert into trips (owner_id, title, published_at) values ('${people.editor}', 'x', now())`)).toBe("refused");
+  });
+  it("lets only editors reorder destinations, and only within the trip", async () => {
+    await as("editor", `insert into destinations (id, trip_id, name, position) values ('${first}', '${trip}', 'Kampot', 1), ('${second}', '${trip}', 'Kep', 2)`);
+    const order = async () => (await as("viewer", `select name from destinations where trip_id = '${trip}' order by position`)).map((row) => row.name);
+    const swap = (inTrip: string) => `select reorder_destinations('${inTrip}', array['${second}', '${first}']::uuid[])`;
+    await as("viewer", swap(trip));
+    await as("outsider", swap(trip));
+    await as("owner", swap(published));
+    expect(await order()).toEqual(["Kampot", "Kep"]);
+    expect(await count("visitor", swap(trip))).toBe("refused");
+    await as("editor", swap(trip));
+    expect(await order()).toEqual(["Kep", "Kampot"]);
+  });
+  it("keeps a slower edit from overwriting a newer one", async () => {
+    const [{ version }] = await as("owner", `select version from trips where id = '${trip}'`);
+    const save = `update trips set description = 'New' where id = '${trip}' and version = ${version}`;
+    expect(await count("editor", save)).toBe(1);
+    expect(await count("owner", save)).toBe(0);
   });
 });
 
