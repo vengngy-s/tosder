@@ -26,6 +26,7 @@ the code is public. Every permission is therefore enforced inside the database.
 - Edits send the `version` they started from. If it has changed, nothing is saved and the person is told.
 - `save_item` saves an activity, its day and its details together, and puts it in time order. Changing only the order is not an edit.
 - When both trip dates move by the same number of days, a trigger moves the daily plan too.
+- Browsers can only read expenses. `save_expense` and `delete_expense` write them, so nobody can record a payment for someone else.
 - An expense is rejected unless its payments and shares both add up to its amount.
 - A new table needs row rules in the same migration. A test fails if any table lacks them.
 
@@ -39,6 +40,9 @@ the code is public. Every permission is therefore enforced inside the database.
   Email invitations must check `emailVerified` before trusting one. Password reset still emails a code.
 - **Visibility:** Private trips add people by email. Invite Only trips also allow a join link. Public trips can be discovered.
 - **Expenses:** equal and custom splits. "Who owes whom" is paid minus owed.
+- **Currencies:** every amount keeps the currency it was typed in. Totals use the trip's main currency and the rates people enter
+  for that trip. An amount without a rate is left out, and the page says so.
+- **Planned amounts:** a category's own amount replaces the estimates of its activities.
 - **Trip addresses** look like `/trips/view/?id=…`, because GitHub Pages can only serve pages that exist at build time.
 - **Language:** English only.
 - **Migrations** are applied to Neon by hand, to `test` first and then `production`. Refresh the Data API afterwards
@@ -51,4 +55,4 @@ the code is public. Every permission is therefore enforced inside the database.
 
 ## Phases
 
-1. Foundation (done) 2. User management (done, except photos and Google) 3. Trips (done, except photos and documents) 4. Itineraries (done, except photos) 5. Group collaboration 6. Budget and expenses 7. Public community 8. Offline 9. Notifications and launch
+1. Foundation (done) 2. User management (done, except photos and Google) 3. Trips (done, except photos and documents) 4. Itineraries (done, except photos) 5. Group collaboration 6. Budget and expenses (done, except splits and totals by member) 7. Public community 8. Offline 9. Notifications and launch

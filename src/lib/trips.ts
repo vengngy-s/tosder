@@ -5,7 +5,7 @@ export type Visibility = "private" | "invite_only" | "public";
 export type Destination = { id: string; name: string; description: string | null; country_code: string | null; address: string | null; position: number; version: number };
 export type Trip = {
   id: string; owner_id: string; title: string; description: string | null; country_code: string | null;
-  start_date: string | null; end_date: string | null; visibility: Visibility; version: number; created_at: string; updated_at: string;
+  start_date: string | null; end_date: string | null; visibility: Visibility; currency: string; version: number; created_at: string; updated_at: string;
   destinations: Destination[];
 };
 export type TripDetails = Pick<Trip, "title" | "description" | "country_code" | "start_date" | "end_date">;
@@ -18,7 +18,7 @@ export const visibilities: { value: Visibility; label: string; text: string }[] 
 ];
 export const visibilityLabel = (value: Visibility) => visibilities.find((item) => item.value === value)!.label;
 
-const columns = `id,owner_id,title,description,country_code,start_date,end_date,visibility,version,created_at,updated_at,
+const columns = `id,owner_id,title,description,country_code,start_date,end_date,visibility,currency,version,created_at,updated_at,
   destinations!destinations_trip_id_fkey(id,name,description,country_code,address,position,version)`.replace(/\s+/g, "");
 export const changedElsewhere = "Someone else changed this while you were editing. Refresh the page to see the latest version, then try again.";
 
