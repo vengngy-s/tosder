@@ -26,6 +26,24 @@ describe("choosing a photo for a trip", () => {
   });
 });
 
+describe("Cambodia", () => {
+  const provinces = ["Banteay Meanchey", "Battambang", "Kampong Cham", "Kampong Chhnang", "Kampong Speu", "Kampong Thom", "Kampot", "Kandal", "Kep", "Koh Kong", "Kratié", "Mondulkiri", "Oddar Meanchey",
+    "Pailin", "Phnom Penh", "Preah Sihanouk", "Preah Vihear", "Prey Veng", "Pursat", "Ratanakiri", "Siem Reap", "Stung Treng", "Svay Rieng", "Takéo", "Tboung Khmum"];
+  it("has a different photo for each of its 25 provinces", () => {
+    const shown = provinces.map((name) => placePhoto(place(`${name} Province`, "KH"))?.place);
+    expect(shown).not.toContain(undefined);
+    expect(new Set(shown).size).toBe(25);
+  });
+  it.each([["Kompong Thom", "Kampong Thom"], ["Takeo", "Takeo"], ["Sihanoukville", "Sihanoukville"], ["Mondul Kiri", "Mondulkiri"], ["Banlung", "Ratanakiri"]])("knows %s as %s", (name, expected) => {
+    expect(placePhoto(place(name, "KH"))?.place).toBe(expected);
+  });
+  it("shows the province a trip goes to, not Angkor Wat", () => {
+    expect(trip("Weekend with friends", "KH", place("Mondulkiri", "KH"))).toBe("Mondulkiri");
+    expect(trip("Koh Kong 2027", "KH")).toBe("Koh Kong");
+    expect(trip("Cambodia", "KH")).toBe("Siem Reap");
+  });
+});
+
 describe("the photo list", () => {
   it("credits every photo and names a real country", () => {
     for (const photo of photos) {
