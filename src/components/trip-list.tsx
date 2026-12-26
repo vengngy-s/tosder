@@ -7,6 +7,7 @@ import { statusLabels, tripStatus, type Status } from "@/lib/dates";
 import { listTrips, type Trip } from "@/lib/trips";
 import { Loading, LoadFailed } from "./load-states";
 import { EmptyState, PageHeader } from "./page-parts";
+import { PhotoCreditsLink } from "./photo-credits-link";
 import { RequireUser } from "./session-provider";
 import { TripCard, TripRow } from "./trip-card";
 import { useLoad } from "./use-load";
@@ -85,7 +86,7 @@ function Trips({ kind, userId }: { kind: "mine" | "group"; userId: string }) {
       </div>
       {!shown.length && <p>No trips match. Try another search or choose All trips.</p>}
       {shown.length > 0 && (view === "grid"
-        ? <ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">{shown.map((trip) => <TripCard key={trip.id} trip={trip} />)}</ul>
+        ? <><ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">{shown.map((trip) => <TripCard key={trip.id} trip={trip} />)}</ul><PhotoCreditsLink /></>
         : <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">{shown.map((trip) => <TripRow key={trip.id} trip={trip} />)}</ul>)}
     </>
   );

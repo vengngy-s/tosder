@@ -31,7 +31,7 @@ export function TripCard({ trip }: { trip: Trip }) {
   return (
     <li className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-card focus-within:border-link hover:border-link">
       <div className="relative">
-        <TripCover id={trip.id} className="h-36 w-full" />
+        <TripCover trip={trip} className="h-44 w-full" />
         <TripStone trip={trip} className="absolute bottom-0 right-4 border-b-0" />
       </div>
       <div className="flex flex-1 flex-col p-5">
