@@ -41,7 +41,8 @@ the code is public. Every permission is therefore enforced inside the database.
 - **Expenses:** equal and custom splits. "Who owes whom" is paid minus owed.
 - **Trip addresses** look like `/trips/view/?id=…`, because GitHub Pages can only serve pages that exist at build time.
 - **Language:** English only.
-- **Migrations** are applied to Neon by hand, to `test` first and then `production`.
+- **Migrations** are applied to Neon by hand, to `test` first and then `production`. Refresh the Data API afterwards
+  (update its settings in Neon), or new tables and functions return 404.
 
 ## Before a wide launch
 
