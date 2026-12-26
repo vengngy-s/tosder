@@ -1,17 +1,61 @@
 "use client";
 import { Luggage } from "lucide-react";
+import { type Status, tripStatus } from "@/lib/dates";
+import { listTrips, type Trip } from "@/lib/trips";
+import { Loading, LoadFailed } from "./load-states";
 import { EmptyState, PageHeader } from "./page-parts";
 import { RequireUser } from "./session-provider";
+import { TripCard } from "./trip-card";
+import { NewTripLink } from "./trip-list";
+import { useLoad } from "./use-load";
 
 export function Dashboard() {
   return (
     <RequireUser>
       {(user) => (
         <>
-          <PageHeader title={`Hello, ${user.display_name.split(" ")[0]}`}>Your trips, group plans and spending in one view.</PageHeader>
-          <EmptyState icon={Luggage} title="Your road starts at kilometre 0">Upcoming trips, budgets and group updates will appear here after you create your first trip.</EmptyState>
+          <PageHeader title={`Hello, ${user.display_name.split(" ")[0]}`} action={<NewTripLink />}>Where are you off to next?</PageHeader>
+          <Overview userId={user.user_id} />
         </>
       )}
     </RequireUser>
+  );
+}
+
+function Overview({ userId }: { userId: string }) {
+  const result = useLoad(listTrips, userId);
+  if (result.status === "loading") return <Loading />;
+  if (result.status === "failed") return <LoadFailed what="Your trips" retry={() => void result.reload()} />;
+  const trips = result.data;
+  if (!trips.length) {
+    return <EmptyState icon={Luggage} title="Your road starts at kilometre 0" action={<NewTripLink />}>Create your first trip and it will appear here, with a count of the days until you leave.</EmptyState>;
+  }
+
+  const withStatus = (status: Status) => trips.filter((trip) => tripStatus(trip.start_date, trip.end_date) === status);
+  const soonest = (a: Trip, b: Trip) => a.start_date!.localeCompare(b.start_date!);
+  const groups = [
+    { title: "Happening now", trips: withStatus("ongoing").sort(soonest) },
+    { title: "Coming up", trips: withStatus("upcoming").sort(soonest).slice(0, 3) },
+    { title: "Still planning", trips: withStatus("planning").sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 3) },
+    { title: "Recently completed", trips: withStatus("completed").sort((a, b) => (b.end_date ?? b.start_date!).localeCompare(a.end_date ?? a.start_date!)).slice(0, 3) },
+  ].filter((group) => group.trips.length);
+  const visited = new Set(withStatus("completed").concat(withStatus("ongoing")).flatMap((trip) => [trip.country_code, ...trip.destinations.map((item) => item.country_code)]).filter(Boolean));
+  const totals = [
+    [trips.length, trips.length === 1 ? "trip" : "trips"],
+    [withStatus("upcoming").length, "coming up"],
+    [visited.size, visited.size === 1 ? "country visited" : "countries visited"],
+  ];
+  return (
+    <div className="space-y-10">
+      <ul className="flex flex-wrap gap-x-10 gap-y-3 border-y border-line py-4">
+        {totals.map(([number, label]) => <li key={label}><strong className="font-display text-2xl">{number}</strong> <span className="text-muted">{label}</span></li>)}
+      </ul>
+      {groups.map((group) => (
+        <section key={group.title}>
+          <h2 className="mb-4 text-2xl font-bold">{group.title}</h2>
+          <ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">{group.trips.map((trip) => <TripCard key={trip.id} trip={trip} />)}</ul>
+        </section>
+      ))}
+    </div>
   );
 }
