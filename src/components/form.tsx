@@ -37,6 +37,9 @@ export function Form({ submit, action, onCancel, children }: FormProps) {
   const [state, setState] = useState<{ busy?: boolean; error?: string; done?: string }>({});
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Safari can keep calling a form invalid after a date is cleared, so each field is asked instead.
+    const invalid = [...event.currentTarget.elements].find((field): field is HTMLInputElement => "validity" in field && !(field as HTMLInputElement).validity.valid);
+    if (invalid) { invalid.reportValidity(); return; }
     setState({ busy: true });
     try {
       const values = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
@@ -46,11 +49,11 @@ export function Form({ submit, action, onCancel, children }: FormProps) {
     }
   }
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
+    <form noValidate onSubmit={onSubmit} className="space-y-5">
       {children}
       {state.error && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-danger">{state.error}</p>}
       {state.done && <p role="status" className="rounded-lg bg-mist px-3 py-2">{state.done}</p>}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={state.busy} className="btn btn-primary flex-1 disabled:opacity-60">{state.busy ? "Please wait…" : submit}</button>
         {onCancel && <button type="button" onClick={onCancel} className="btn btn-quiet border border-line">Cancel</button>}
       </div>

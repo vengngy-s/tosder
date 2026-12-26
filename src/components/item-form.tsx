@@ -3,7 +3,9 @@ import { useState } from "react";
 import { formatDay } from "@/lib/dates";
 import { UserError } from "@/lib/errors";
 import { categories, type Category, type Details, type Item, type Mode, modes, type PlanDay, readWebsite, saveItem } from "@/lib/itinerary";
+import { readAmount } from "@/lib/money";
 import type { Trip } from "@/lib/trips";
+import { CurrencyField } from "./currency-field";
 import { Field, Form, SelectField } from "./form";
 
 type Props = { trip: Trip; days: PlanDay[]; day: string; item?: Item; close: () => void; saved: () => Promise<void> };
@@ -22,9 +24,11 @@ export function ItemForm({ trip, days, day, item, close, saved }: Props) {
     const extra: Details = travel
       ? { mode: values.mode as Mode, from_place: text("from"), to_place: text("to"), service_number: text("service"), booking_reference: text("booking") }
       : { booking_reference: text("booking"), phone: text("phone"), website_url: readWebsite(values.website ?? "") };
+    const cost = readAmount(values.cost ?? "");
     await saveItem(trip.id, item ?? null, values.day, {
       title, category, start_time: text("start"), end_time: text("end"), location: travel ? null : text("location"),
       notes: text("notes"), description: text("description"), destination_id: text("destination"),
+      estimated_cost: cost, estimated_currency: cost === null ? null : values.currency, booked: values.booked ? values.booked === "yes" : null,
     }, extra);
     await saved();
     close();
@@ -54,6 +58,13 @@ export function ItemForm({ trip, days, day, item, close, saved }: Props) {
             <Field label="Flight, train or bus number" name="service" maxLength={60} defaultValue={details.service_number ?? ""} />
           </div>
         ) : <Field label="Location" name="location" maxLength={300} defaultValue={item?.location ?? ""} />}
+        <div className="grid gap-5 sm:grid-cols-3">
+          <Field label="Estimated cost" name="cost" inputMode="decimal" maxLength={16} defaultValue={item?.estimated_cost ?? ""} />
+          <CurrencyField defaultValue={item?.estimated_currency ?? trip.currency} />
+          <SelectField label="Booking" name="booked" defaultValue={item?.booked === true ? "yes" : item?.booked === false ? "no" : ""}>
+            <option value="">Not needed</option><option value="no">To book</option><option value="yes">Booked</option>
+          </SelectField>
+        </div>
         <Field label="Notes" name="notes" rows={2} maxLength={4000} defaultValue={item?.notes ?? ""} />
         <details open={hasMore} className="rounded-lg border border-line px-4 py-3">
           <summary className="cursor-pointer font-semibold">More details</summary>

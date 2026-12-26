@@ -209,6 +209,65 @@ describe("daily plan", () => {
   });
 });
 
+describe("money", () => {
+  const money = id(80);
+  const [hostel, bus, spare] = [id(81), id(82), id(83)];
+  let food: string;
+  const save = (expense: string, fields: object, more: { version?: number; trip?: string } = {}) =>
+    `select save_expense('${more.trip ?? money}', '${expense}', ${more.version ?? "null"}, '${JSON.stringify({ description: "Hostel", amount: 19.52, currency: "USD", ...fields })}')`;
+  const budgets = (amounts: object, currency = "EUR") => `select save_budgets('${money}', '${currency}', '${JSON.stringify(amounts)}')`;
+  const active = `select coalesce(c.slug, 'total') as slug, b.amount, b.currency from budgets b left join expense_categories c on c.id = b.category_id where b.trip_id = '${money}' and b.deleted_at is null order by b.category_id nulls first`;
+
+  beforeAll(async () => {
+    await as("owner", `insert into trips (id, owner_id, title, start_date, end_date) values ('${money}', '${people.owner}', 'Budapest', '2026-05-05', '2026-05-11')`);
+    await db.exec(`insert into trip_members values ('${money}', '${people.editor}', 'editor'), ('${money}', '${people.viewer}', 'viewer')`);
+    food = String((await as("owner", "select id from expense_categories where slug = 'food'"))[0].id);
+  });
+  it("saves the main currency and planned amounts together, and removes a cleared one", async () => {
+    await as("editor", budgets({ total: 500, [food]: 150 }));
+    await as("owner", budgets({ total: 600 }));
+    expect(await as("viewer", active)).toEqual([{ slug: "total", amount: "600.00", currency: "EUR" }, { slug: "food", amount: "150.00", currency: "EUR" }]);
+    expect(await as("viewer", `select currency from trips where id = '${money}'`)).toEqual([{ currency: "EUR" }]);
+    await as("owner", budgets({ [food]: null }));
+    expect(await count("viewer", active)).toBe(1);
+    await as("owner", budgets({ [food]: 120 }));
+    expect(await count("viewer", active)).toBe(2);
+  });
+  it("keeps one rate per pair of currencies, whichever way it was typed", async () => {
+    await as("owner", `select save_rate('${money}', 'EUR', 'USD', 1.19)`);
+    await as("editor", `select save_rate('${money}', 'USD', 'EUR', 0.84)`);
+    expect(await as("viewer", `select from_currency, to_currency, rate::float from exchange_rates where trip_id = '${money}'`)).toEqual([{ from_currency: "USD", to_currency: "EUR", rate: 0.84 }]);
+  });
+  it("records who paid, and keeps them when someone else edits", async () => {
+    await as("editor", save(hostel, { category_id: food }));
+    await as("owner", save(hostel, { amount: 20 }, { version: 1 }));
+    expect(await as("viewer", `select user_id, paid_amount, owed_amount from expense_contributions where expense_id = '${hostel}'`)).toEqual([{ user_id: people.editor, paid_amount: "20.00", owed_amount: "20.00" }]);
+    expect(await as("viewer", `select amount, category_id, paid_on, version from expenses where id = '${hostel}'`)).toEqual([{ amount: "20.00", category_id: null, paid_on: null, version: 2 }]);
+    await expect(as("editor", save(hostel, {}, { version: 1 }))).rejects.toMatchObject({ code: "TS409" });
+    await expect(as("editor", `select delete_expense('${hostel}', 1)`)).rejects.toMatchObject({ code: "TS409" });
+  });
+  it("refuses people without edit rights, other trips' activities and impossible amounts", async () => {
+    for (const person of ["viewer", "outsider", "visitor"] as const) {
+      for (const sql of [save(spare, {}), save(hostel, {}, { version: 2 }), `select delete_expense('${hostel}', 2)`, budgets({ total: 1 }), `select save_rate('${money}', 'EUR', 'PLN', 4)`]) expect(await count(person, sql), `${person}: ${sql}`).toBe("refused");
+    }
+    expect(await count("owner", save(hostel, {}, { version: 2, trip }))).toBe("refused");
+    const [{ id: elsewhere }] = (await db.query<{ id: string }>(`select id from itinerary_items where trip_id = '${trip}' limit 1`)).rows;
+    for (const fields of [{ amount: 0 }, { amount: -5 }, { amount: 0.001 }, { currency: "euro" }, { description: " " }, { item_id: elsewhere }]) expect(await count("owner", save(spare, fields)), JSON.stringify(fields)).toBe("refused");
+    for (const sql of [`insert into expenses (trip_id, description, amount, created_by) values ('${money}', 'x', 1, app.me())`, `update expense_contributions set owed_amount = 0`]) expect(await count("owner", sql)).toBe("refused");
+  });
+  it("saves an activity's cost and booking, and links an expense to it", async () => {
+    const item = (fields: object, version: number | null = null) => `select save_item('${money}', '${bus}', ${version}, '2026-05-06', '${JSON.stringify({ title: "Bus", category: "transportation", ...fields })}', '{}')`;
+    await as("editor", item({ estimated_cost: 13.49, estimated_currency: "EUR", booked: true }));
+    expect(await as("viewer", `select estimated_cost, estimated_currency, booked from itinerary_items where id = '${bus}'`)).toEqual([{ estimated_cost: "13.49", estimated_currency: "EUR", booked: true }]);
+    await as("owner", save(spare, { item_id: bus }));
+    await as("owner", item({}, 1));
+    expect(await as("viewer", `select estimated_cost, booked from itinerary_items where id = '${bus}'`)).toEqual([{ estimated_cost: null, booked: null }]);
+    expect(await count("owner", item({ estimated_cost: 5 }, 2))).toBe("refused");
+    await as("editor", `select delete_expense('${spare}', 1)`);
+    expect(await count("viewer", `select * from expenses where id = '${spare}' and deleted_at is null`)).toBe(0);
+  });
+});
+
 describe("data rules", () => {
   it("never relies on Neon's faulty auth.uid()", async () => {
     const { rows } = await db.query(`select proname as name from pg_proc where pronamespace in ('app'::regnamespace, 'public'::regnamespace) and prosrc like '%auth.u%'
