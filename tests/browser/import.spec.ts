@@ -42,7 +42,7 @@ test("importing trips from Excel", async ({ page }, info) => {
   await expect(page.getByText("Private", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Budget" })).toContainText("€260.00 left");
   await expect(page.getByRole("region", { name: "Destinations" }).getByRole("heading", { level: 3 })).toHaveText(["Munich", "Innsbruck"]);
-  await page.getByRole("link", { name: "Daily plan" }).click();
+  await page.getByRole("link", { name: "Daily plan", exact: true }).click();
   await expect(page.getByRole("region", { name: /Monday 6 May/ })).toContainText("Train, Berlin → Munich");
   await expect(page.getByRole("region", { name: /Tuesday 7 May/ })).toContainText("Getting there: Cable car or lift");
 
