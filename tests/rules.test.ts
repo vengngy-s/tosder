@@ -268,6 +268,33 @@ describe("money", () => {
   });
 });
 
+describe("importing a trip", () => {
+  const plan = (n: number, more: object = {}) => ({
+    id: id(n), title: "Krakow", description: null, country_code: "PL", start_date: "2026-05-05", end_date: "2026-05-06", currency: "EUR", budgets: { total: 600 },
+    destinations: [{ id: id(n + 1), name: "Krakow", country_code: "PL" }], rates: [{ from_currency: "USD", to_currency: "EUR", rate: 0.84 }],
+    items: [
+      { id: id(n + 2), day: "2026-05-05", details: {}, fields: { title: "Castle", category: "attraction", start_time: "12:00", destination_id: id(n + 1) } },
+      { id: id(n + 3), day: "2026-05-05", details: { mode: "flight" }, fields: { title: "Flight", category: "transportation", start_time: "09:40", estimated_cost: 44, estimated_currency: "EUR", booked: true } }],
+    expenses: [{ id: id(n + 4), description: "Flight", amount: 87, currency: "USD", item_id: id(n + 3) }], ...more });
+  const run = (value: object) => `select import_trip('${JSON.stringify(value)}')`;
+
+  it("saves everything as one private trip of the person importing", async () => {
+    await as("editor", run(plan(200)));
+    expect(await as("editor", `select owner_id, visibility, currency from trips where id = '${id(200)}'`)).toEqual([{ owner_id: people.editor, visibility: "private", currency: "EUR" }]);
+    expect((await as("editor", `select title from itinerary_items where trip_id = '${id(200)}' order by position`)).map((row) => row.title)).toEqual(["Flight", "Castle"]);
+    expect(await as("editor", `select e.amount, c.user_id from expenses e join expense_contributions c on c.expense_id = e.id where e.trip_id = '${id(200)}'`)).toEqual([{ amount: "87.00", user_id: people.editor }]);
+    expect(await count("outsider", `select * from trips where id = '${id(200)}'`)).toBe(0);
+  });
+  it("saves nothing when one part is wrong, sent twice, or sent by a visitor", async () => {
+    await expect(as("editor", run(plan(200)))).rejects.toMatchObject({ code: "23505" });
+    const broken = plan(210);
+    broken.expenses[0].amount = -1;
+    expect(await count("editor", run(broken))).toBe("refused");
+    expect(await count("visitor", run(plan(220)))).toBe("refused");
+    expect((await db.query(`select 1 from trips where id in ('${id(210)}', '${id(220)}')`)).rows).toEqual([]);
+  });
+});
+
 describe("data rules", () => {
   it("never relies on Neon's faulty auth.uid()", async () => {
     const { rows } = await db.query(`select proname as name from pg_proc where pronamespace in ('app'::regnamespace, 'public'::regnamespace) and prosrc like '%auth.u%'

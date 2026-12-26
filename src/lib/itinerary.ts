@@ -8,7 +8,7 @@ export const categories = {
   shopping: "Shopping", entertainment: "Entertainment", outdoor: "Outdoor activity", other: "Other",
 } as const;
 export type Category = keyof typeof categories;
-export const modes = { flight: "Flight", train: "Train", bus: "Bus", car: "Car or taxi", boat: "Boat", motorbike: "Motorbike", walk: "On foot", other: "Other" } as const;
+export const modes = { flight: "Flight", train: "Train", bus: "Bus", metro: "Metro or tram", cable: "Cable car or lift", car: "Car or taxi", boat: "Boat", motorbike: "Motorbike", walk: "On foot", other: "Other" } as const;
 export type Mode = keyof typeof modes;
 
 type Text = string | null;

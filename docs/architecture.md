@@ -27,6 +27,8 @@ the code is public. Every permission is therefore enforced inside the database.
 - `save_item` saves an activity, its day and its details together, and puts it in time order. Changing only the order is not an edit.
 - When both trip dates move by the same number of days, a trigger moves the daily plan too.
 - Browsers can only read expenses. `save_expense` and `delete_expense` write them, so nobody can record a payment for someone else.
+- `import_trip` saves a whole trip from an Excel file in one step, through the same functions as the site. The file is read in the
+  browser and never uploaded. `src/lib/import.ts` says which columns it reads. `scripts/make-template.py` makes the template.
 - An expense is rejected unless its payments and shares both add up to its amount.
 - A new table needs row rules in the same migration. A test fails if any table lacks them.
 

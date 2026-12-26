@@ -1,19 +1,12 @@
-"use client";
 import Link from "next/link";
-import { loadMoney } from "@/lib/budget";
 import { countryName } from "@/lib/countries";
-import { addUp } from "@/lib/money";
+import { addUp, type Money } from "@/lib/money";
 import type { Trip } from "@/lib/trips";
 import { BudgetTotals } from "./budget-totals";
-import { Loading, LoadFailed } from "./load-states";
-import { useLoad } from "./use-load";
 
 /** The trip's money at a glance, shown on its overview. */
-export function BudgetSummary({ trip, canEdit }: { trip: Trip; canEdit: boolean }) {
-  const result = useLoad(() => loadMoney(trip.id), trip.id);
-  if (result.status === "loading") return <Loading />;
-  if (result.status === "failed") return <LoadFailed what="The budget" retry={() => void result.reload()} />;
-  const totals = addUp(trip, result.data, countryName);
+export function BudgetSummary({ trip, money, canEdit }: { trip: Trip; money: Money; canEdit: boolean }) {
+  const totals = addUp(trip, money, countryName);
   const empty = totals.limit === null && !totals.planned && !totals.paid && !totals.missing.length;
   return (
     <section aria-labelledby="budget" className="rounded-2xl border border-line bg-card p-5 sm:p-7">
