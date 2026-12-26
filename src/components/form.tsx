@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState } from "react";
-import { AuthError } from "@/lib/session";
+import { UserError } from "@/lib/errors";
 
 type FieldProps = { label: string; name: string; hint?: string; rows?: number } & React.InputHTMLAttributes<HTMLInputElement>;
 
@@ -20,10 +20,20 @@ export function Field({ label, hint, rows, ...input }: FieldProps) {
   );
 }
 
-type FormProps = { submit: string; action: (values: Record<string, string>) => Promise<string | void>; children: React.ReactNode };
+export function SelectField({ label, name, defaultValue, children }: { label: string; name: string; defaultValue?: string; children: React.ReactNode }) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="font-semibold">{label}</label>
+      <select id={id} name={name} defaultValue={defaultValue} className="mt-1.5 block h-12 w-full rounded-lg border border-field bg-card px-3 text-base text-ink">{children}</select>
+    </div>
+  );
+}
+
+type FormProps = { submit: string; onCancel?: () => void; action: (values: Record<string, string>) => Promise<string | void>; children: React.ReactNode };
 
 /** Handles waiting, errors and confirmation the same way everywhere. An action may return a success message. */
-export function Form({ submit, action, children }: FormProps) {
+export function Form({ submit, action, onCancel, children }: FormProps) {
   const [state, setState] = useState<{ busy?: boolean; error?: string; done?: string }>({});
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,7 +42,7 @@ export function Form({ submit, action, children }: FormProps) {
       const values = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
       setState({ done: (await action(values)) || undefined });
     } catch (error) {
-      setState({ error: error instanceof AuthError ? error.message : "That didn't save. Check your connection and try again." });
+      setState({ error: error instanceof UserError ? error.message : "That didn't save. Check your connection and try again." });
     }
   }
   return (
@@ -40,7 +50,10 @@ export function Form({ submit, action, children }: FormProps) {
       {children}
       {state.error && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-danger">{state.error}</p>}
       {state.done && <p role="status" className="rounded-lg bg-mist px-3 py-2">{state.done}</p>}
-      <button type="submit" disabled={state.busy} className="btn btn-primary w-full disabled:opacity-60">{state.busy ? "Please wait…" : submit}</button>
+      <div className="flex gap-3">
+        <button type="submit" disabled={state.busy} className="btn btn-primary flex-1 disabled:opacity-60">{state.busy ? "Please wait…" : submit}</button>
+        {onCancel && <button type="button" onClick={onCancel} className="btn btn-quiet border border-line">Cancel</button>}
+      </div>
     </form>
   );
 }

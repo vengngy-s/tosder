@@ -1,10 +1,11 @@
 import { config } from "./config";
+import { UserError } from "./errors";
 
 const key = "tosder.session";
 type Reply = { data: Record<string, unknown> | null; session?: string; jwt?: string };
 type Claims = { sub: string; email: string; exp: number };
 
-export class AuthError extends Error {
+export class AuthError extends UserError {
   constructor(public readonly code: string, message: string) {
     super(message);
     this.name = "AuthError";

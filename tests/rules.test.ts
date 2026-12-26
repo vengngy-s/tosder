@@ -12,10 +12,10 @@ const trip = id(10), published = id(11), day = id(20), expense = id(30);
 /** Runs one statement exactly as the browser would: as that person, under the row rules. */
 async function as(person: Person, sql: string) {
   return db.transaction(async (tx) => {
-    await tx.query("select set_config('test.uid', $1, true)", [person === "visitor" ? "" : people[person]]);
+    await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(person === "visitor" ? { role: "anonymous" } : { role: "authenticated", sub: people[person] })]);
     await tx.exec(`set local role ${person === "visitor" ? "anonymous" : "authenticated"}`);
     const result = await tx.query<Record<string, unknown>>(sql);
-    return result.rows.length ? result.rows : Array.from({ length: result.affectedRows ?? 0 }, () => ({}));
+    return result.rows.length ? result.rows : Array.from({ length: result.affectedRows ?? 0 }, (): Record<string, unknown> => ({}));
   });
 }
 const count = async (person: Person, sql: string) => as(person, sql).then((rows) => rows.length, () => "refused" as const);
@@ -24,9 +24,11 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(`
     create role authenticated; create role anonymous; create schema auth; create schema neon_auth;
-    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
     create table neon_auth."user" (id uuid primary key, name text, email text, "emailVerified" boolean, image text);`);
   for (const file of readdirSync("db/migrations").sort()) await db.exec(readFileSync(`db/migrations/${file}`, "utf8"));
+  // Neon's auth.uid() can't be trusted (see 0005), so nothing may call it.
+  await db.exec("create or replace function auth.uid() returns uuid language plpgsql as $$ begin raise 'auth.uid() must not be used'; end $$");
   for (const [name, uid] of Object.entries(people)) {
     await db.query(`insert into neon_auth."user" values ($1, $2, $3, $4, null)`, [uid, name === "viewer" ? " " : name, `${name}@example.com`, false]);
     if (name !== "stranger") await as(name as Person, "select * from start_session()");
@@ -126,7 +128,40 @@ describe("trip permissions", () => {
   });
 });
 
+describe("trips", () => {
+  const [draft, open, first, second] = [id(40), id(41), id(50), id(51)];
+  it("stamps the publishing time only on public trips", async () => {
+    await as("owner", `insert into trips (id, owner_id, title, visibility) values ('${draft}', '${people.owner}', 'Draft', 'private'), ('${open}', '${people.owner}', 'Open', 'public')`);
+    const rows = await as("owner", `select published_at is not null as published from trips where id in ('${draft}', '${open}') order by id`);
+    expect(rows).toEqual([{ published: false }, { published: true }]);
+    expect(await count("editor", `insert into trips (owner_id, title, published_at) values ('${people.editor}', 'x', now())`)).toBe("refused");
+  });
+  it("lets only editors reorder destinations, and only within the trip", async () => {
+    await as("editor", `insert into destinations (id, trip_id, name, position) values ('${first}', '${trip}', 'Kampot', 1), ('${second}', '${trip}', 'Kep', 2)`);
+    const order = async () => (await as("viewer", `select name from destinations where trip_id = '${trip}' order by position`)).map((row) => row.name);
+    const swap = (inTrip: string) => `select reorder_destinations('${inTrip}', array['${second}', '${first}']::uuid[])`;
+    await as("viewer", swap(trip));
+    await as("outsider", swap(trip));
+    await as("owner", swap(published));
+    expect(await order()).toEqual(["Kampot", "Kep"]);
+    expect(await count("visitor", swap(trip))).toBe("refused");
+    await as("editor", swap(trip));
+    expect(await order()).toEqual(["Kep", "Kampot"]);
+  });
+  it("keeps a slower edit from overwriting a newer one", async () => {
+    const [{ version }] = await as("owner", `select version from trips where id = '${trip}'`);
+    const save = `update trips set description = 'New' where id = '${trip}' and version = ${version}`;
+    expect(await count("editor", save)).toBe(1);
+    expect(await count("owner", save)).toBe(0);
+  });
+});
+
 describe("data rules", () => {
+  it("never relies on Neon's faulty auth.uid()", async () => {
+    const { rows } = await db.query(`select proname as name from pg_proc where pronamespace in ('app'::regnamespace, 'public'::regnamespace) and prosrc like '%auth.u%'
+      union all select policyname from pg_policies where concat(qual, with_check) like '%auth.u%'`);
+    expect(rows).toEqual([]);
+  });
   const fails = (sql: string, text: string) => expect(db.exec(sql).catch(async (e) => { await db.exec("rollback"); throw e; })).rejects.toThrow(text);
   it("has row rules on every table", async () => {
     const { rows } = await db.query("select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity");
