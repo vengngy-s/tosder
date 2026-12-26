@@ -1,7 +1,6 @@
-import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { isConfigured } from "@/server/env";
+import { SessionProvider } from "@/components/session-provider";
 import "./globals.css";
 
 const figtree = localFont({ src: "./fonts/figtree.woff2", variable: "--font-figtree", weight: "300 900" });
@@ -19,17 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${figtree.variable} ${bricolage.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
-        {isConfigured("clerk") ? (
-          <ClerkProvider
-            signInUrl="/sign-in"
-            signUpUrl="/sign-up"
-            signInFallbackRedirectUrl="/dashboard"
-            signUpFallbackRedirectUrl="/dashboard"
-            appearance={{ variables: { colorPrimary: "#0f5a4c", borderRadius: "0.625rem" } }}
-          >
-            {children}
-          </ClerkProvider>
-        ) : children}
+        <SessionProvider>{children}</SessionProvider>
       </body>
     </html>
   );
