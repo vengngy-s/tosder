@@ -83,7 +83,11 @@ test("budgeting a trip and recording what it cost", async ({ page }, info) => {
   await button("Edit Souvenirs").click();
   await page.getByLabel("Amount").fill("20");
   await page.getByLabel("Date paid").fill("");
+  page.on("request", (r) => { if (r.method() !== "GET") console.log(`[browser] Sent ${r.method()} ${new URL(r.url()).pathname} ${r.postData()}`); });
+  page.on("response", (r) => { if (/expenses/.test(r.url())) void r.text().then((t) => console.log(`[browser] Expected got ${t}`)); });
   await button("Save expense").click();
+  await page.waitForTimeout(4000);
+  console.log("[browser] Expected text", (await expenses.innerText()).replace(/\n/g, " | ").slice(0, 300), await page.evaluate(() => [...document.querySelectorAll("form")].map((f) => [f.checkValidity(), JSON.stringify([...new FormData(f)])])));
   await expect(totals).toContainText("€506.92 left");
   await button("Delete Souvenirs").click();
   await button("Delete").click();
