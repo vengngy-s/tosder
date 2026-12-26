@@ -30,8 +30,9 @@ the code is public. Every permission is therefore enforced inside the database.
 - **GitHub Pages with Neon** replaces Vercel, Clerk, Cloudinary and Pusher.
 - **Sign-in relay:** iPhones block cookies between github.io and Neon, so the relay passes the session in a header and
   the browser keeps it in local storage. Scripts on the page could read it there, so never insert untrusted HTML.
-- **Backends:** the live site uses Neon's `production` branch. Local runs and tests use `test`, where addresses like
-  `ci-…@example.com` skip email confirmation.
+- **Backends:** the live site uses Neon's `production` branch. Local runs and tests use `test`.
+- **No email confirmation:** people can use Tosder straight after signing up, so an address is not proof of identity.
+  Email invitations must check `emailVerified` before trusting one. Password reset still emails a code.
 - **Visibility:** Private trips add people by email. Invite Only trips also allow a join link. Public trips can be discovered.
 - **Expenses:** equal and custom splits. "Who owes whom" is paid minus owed.
 - **Language:** English only.
