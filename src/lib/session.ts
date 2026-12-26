@@ -15,7 +15,6 @@ const messages: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "That email and password don't match. Try again or reset your password.",
   USER_ALREADY_EXISTS: "This email already has an account. Sign in instead.",
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "This email already has an account. Sign in instead.",
-  EMAIL_NOT_VERIFIED: "Confirm your email first. Enter the code we sent you.",
   INVALID_OTP: "That code isn't right. Check the email and try again.",
   OTP_EXPIRED: "That code has expired. Ask for a new one.",
   TOO_MANY_ATTEMPTS: "Too many tries. Ask for a new code.",
@@ -105,22 +104,16 @@ export async function databaseToken(): Promise<string> {
   return anonymous!.token;
 }
 
-export const sendCode = (email: string, type: "email-verification" | "forget-password") => call("/email-otp/send-verification-otp", { email, type });
+export const sendResetCode = (email: string) => call("/email-otp/send-verification-otp", { email, type: "forget-password" });
 export const changePassword = (currentPassword: string, newPassword: string) => call("/change-password", { currentPassword, newPassword, revokeOtherSessions: true });
 export const resetPassword = (email: string, otp: string, password: string) => call("/email-otp/reset-password", { email, otp, password });
 
-/** Returns true when the person must confirm their email before they are signed in. */
 export async function signUp(name: string, email: string, password: string) {
-  const reply = await call("/sign-up/email", { name, email, password });
-  if (reply.session) announce();
-  return !reply.session;
+  await call("/sign-up/email", { name, email, password });
+  announce();
 }
 export async function signIn(email: string, password: string) {
   await call("/sign-in/email", { email, password });
-  announce();
-}
-export async function confirmEmail(email: string, otp: string) {
-  await call("/email-otp/verify-email", { email, otp });
   announce();
 }
 export async function signOut() {
