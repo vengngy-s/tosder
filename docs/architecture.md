@@ -24,6 +24,8 @@ the code is public. Every permission is therefore enforced inside the database.
 - Column rights decide which fields a browser may write. Owner, trip, version and token hashes are never writable.
 - Strangers read published trips only through the `public_trips` view, which lists its public columns.
 - Edits send the `version` they started from. If it has changed, nothing is saved and the person is told.
+- `save_item` saves an activity, its day and its details together, and puts it in time order. Changing only the order is not an edit.
+- When both trip dates move by the same number of days, a trigger moves the daily plan too.
 - An expense is rejected unless its payments and shares both add up to its amount.
 - A new table needs row rules in the same migration. A test fails if any table lacks them.
 
@@ -39,7 +41,8 @@ the code is public. Every permission is therefore enforced inside the database.
 - **Expenses:** equal and custom splits. "Who owes whom" is paid minus owed.
 - **Trip addresses** look like `/trips/view/?id=…`, because GitHub Pages can only serve pages that exist at build time.
 - **Language:** English only.
-- **Migrations** are applied to Neon by hand, to `test` first and then `production`.
+- **Migrations** are applied to Neon by hand, to `test` first and then `production`. Refresh the Data API afterwards
+  (update its settings in Neon), or new tables and functions return 404.
 
 ## Before a wide launch
 
@@ -48,4 +51,4 @@ the code is public. Every permission is therefore enforced inside the database.
 
 ## Phases
 
-1. Foundation (done) 2. User management (done, except photos and Google) 3. Trips (done, except photos and documents) 4. Itineraries 5. Group collaboration 6. Budget and expenses 7. Public community 8. Offline 9. Notifications and launch
+1. Foundation (done) 2. User management (done, except photos and Google) 3. Trips (done, except photos and documents) 4. Itineraries (done, except photos) 5. Group collaboration 6. Budget and expenses 7. Public community 8. Offline 9. Notifications and launch
