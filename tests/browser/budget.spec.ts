@@ -85,9 +85,11 @@ test("budgeting a trip and recording what it cost", async ({ page }, info) => {
   await page.getByLabel("Date paid").fill("");
   page.on("request", (r) => { if (r.method() !== "GET") console.log(`[browser] Sent ${r.method()} ${new URL(r.url()).pathname} ${r.postData()}`); });
   page.on("response", (r) => { if (/expenses/.test(r.url())) void r.text().then((t) => console.log(`[browser] Expected got ${t}`)); });
+  const probe = () => JSON.stringify([...document.querySelectorAll("form input, form select")].map((e) => { const i = e as HTMLInputElement; const v: string[] = []; for (const k in i.validity) if (i.validity[k as keyof ValidityState]) v.push(k); return [i.name, i.value, i.getAttribute("value"), v.join(), i.validationMessage]; }));
+  console.log("[browser] Expected before", await page.evaluate(probe));
   await button("Save expense").click();
-  await page.waitForTimeout(4000);
-  console.log("[browser] Expected text", (await expenses.innerText()).replace(/\n/g, " | ").slice(0, 300), await page.evaluate(() => [...document.querySelectorAll("form")].map((f) => [f.checkValidity(), JSON.stringify([...new FormData(f)])])));
+  await page.waitForTimeout(3000);
+  console.log("[browser] Expected after", await page.evaluate(probe));
   await expect(totals).toContainText("€506.92 left");
   await button("Delete Souvenirs").click();
   await button("Delete").click();
