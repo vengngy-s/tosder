@@ -2,38 +2,23 @@
 
 Plan your own trips, organise them with a group, and share them with other travellers.
 
-Next.js, TypeScript, Tailwind CSS, Neon PostgreSQL (Drizzle), Clerk, Cloudinary and Pusher, hosted on Vercel.
+Live at https://vengngy-s.github.io/tosder
 
-**Status:** Phase 1 of 9 (foundation). See [docs/architecture.md](docs/architecture.md).
+A static Next.js site on GitHub Pages, with Neon for the database, sign-in, files and live updates.
+How it fits together: [docs/architecture.md](docs/architecture.md).
 
 ## Run it locally
 
-You need Node.js 22 or later.
+You need Node.js 22 or later. No keys or accounts are needed: local runs use a separate test backend.
 
-1. `npm install`
-2. Copy `.env.example` to `.env.local` and fill in the keys. Each group says where to find them.
-3. `npm run db:migrate`
-4. `npm run dev`, then open http://localhost:3000
+```bash
+npm install
+npm run dev
+```
 
-Open `/setup` to see which keys are still missing.
+Checks: `npm run typecheck`, `npm run lint`, `npm test`.
 
-| Command | Purpose |
-|---|---|
-| `npm run typecheck`, `npm run lint`, `npm test` | Checks. Tests need no accounts or database |
-| `npm run build` | Production build |
-| `npm run db:generate` | Create a migration after editing `src/db/schema.ts` |
-| `npm run db:migrate` | Apply migrations |
+## Publishing
 
-## Branches
-
-Work on `feature/*` or `fix/*` branches from `develop`. Merge into `develop`, then `main`, by pull request.
-
-## Deploy to Vercel
-
-1. In Vercel, import this repository.
-2. In the project's **Storage** tab, add **Neon** (Singapore). Then add **Clerk** from the Marketplace. Vercel fills in their keys.
-3. Redeploy. Each production build applies pending database migrations first.
-
-`/api/health` shows which services are connected. It never shows keys.
-`main` deploys to production; other branches get previews, which don't change the database structure.
-Clerk's production mode needs a domain you own. Its development keys are for testing only.
+Work on `feature/*` branches and merge into `develop`, then `main`, by pull request.
+Every push is tested. A push to `main` also publishes the site.
