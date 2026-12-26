@@ -9,7 +9,7 @@ export function Field({ label, hint, rows, ...input }: FieldProps) {
   const shared = {
     id, name: input.name, required: input.required, maxLength: input.maxLength,
     "aria-describedby": hint ? `${id}-hint` : undefined,
-    className: "mt-1.5 block w-full rounded-lg border border-[#8aa39c] bg-white px-3 py-2.5 text-base text-ink",
+    className: "mt-1.5 block w-full rounded-lg border border-field bg-card px-3 py-2.5 text-base text-ink",
   };
   return (
     <div>
@@ -38,7 +38,7 @@ export function Form({ submit, action, children }: FormProps) {
   return (
     <form onSubmit={onSubmit} className="space-y-5">
       {children}
-      {state.error && <p role="alert" className="rounded-lg bg-[#fdeceb] px-3 py-2 text-[#8c1d18]">{state.error}</p>}
+      {state.error && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-danger">{state.error}</p>}
       {state.done && <p role="status" className="rounded-lg bg-mist px-3 py-2">{state.done}</p>}
       <button type="submit" disabled={state.busy} className="btn btn-primary w-full disabled:opacity-60">{state.busy ? "Please wait…" : submit}</button>
     </form>

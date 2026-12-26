@@ -13,12 +13,12 @@ const experiences = [
 export default function LandingPage() {
   return (
     <>
-      <div className="relative isolate flex min-h-[min(46rem,92dvh)] flex-col overflow-hidden bg-mist">
+      <div className="relative isolate flex min-h-[min(46rem,92dvh)] flex-col overflow-hidden bg-sky">
         <RoadScene className="absolute inset-x-0 bottom-0 -z-10 h-[56%] w-full xl:h-full" />
         <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-8">
           <Logo />
           <nav aria-label="Account" className="flex gap-2">
-            <Link href="/sign-in" className="btn hover:bg-white/60">Sign in</Link>
+            <Link href="/sign-in" className="btn hover:bg-card/60">Sign in</Link>
             <Link href="/sign-up" className="btn btn-primary hidden sm:inline-flex">Sign up</Link>
           </nav>
         </header>
