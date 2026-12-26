@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("budgeting a trip and recording what it cost", async ({ page }, info) => {
   page.on("response", (response) => { if (response.status() >= 400) console.log(`[browser] ${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`); });
+  page.on("requestfailed", (request) => console.log(`[browser] Failed ${request.method()} ${new URL(request.url()).pathname} ${request.failure()?.errorText}`));
   page.on("pageerror", (error) => console.log(`[browser] ${error.message}`));
   const mark = `${info.project.name}-${Date.now()}`;
   const button = (name: string) => page.getByRole("button", { name, exact: true });
