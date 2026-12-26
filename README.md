@@ -30,8 +30,10 @@ Work on `feature/*` or `fix/*` branches from `develop`. Merge into `develop`, th
 
 ## Deploy to Vercel
 
-1. In Vercel, import the GitHub repository. `main` deploys to production and other branches get previews.
-2. Add the variables from `.env.example`. Use a separate Neon branch for Preview.
-3. Before merging a schema change into `main`, run `npm run db:migrate` against the production database.
+1. In Vercel, import this repository.
+2. In the project's **Storage** tab, add **Neon** (Singapore). Then add **Clerk** from the Marketplace. Vercel fills in their keys.
+3. Redeploy. Each production build applies pending database migrations first.
 
+`/api/health` shows which services are connected. It never shows keys.
+`main` deploys to production; other branches get previews, which don't change the database structure.
 Clerk's production mode needs a domain you own. Its development keys are for testing only.
