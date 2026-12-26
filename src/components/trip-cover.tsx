@@ -37,7 +37,7 @@ export function PlacePhoto({ photo, sizes, className = "", children }: { photo: 
       {/* Plain img: a static site has no server to resize images, and Wikimedia already does. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={photo.sizes[Math.min(1, photo.sizes.length - 1)].src} srcSet={photo.sizes.map(({ src, width }) => `${src} ${width}w`).join(", ")} sizes={sizes}
-      alt={photo.place} loading="lazy" decoding="async" onError={() => setFailed(true)} className={`object-cover ${className}`} />
+        alt={photo.place} loading="lazy" decoding="async" onError={() => setFailed(true)} className={`object-cover ${className}`} />
       {children}
     </>
   );
