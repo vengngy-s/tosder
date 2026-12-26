@@ -50,7 +50,7 @@ export function Form({ submit, action, onCancel, children }: FormProps) {
       {children}
       {state.error && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-danger">{state.error}</p>}
       {state.done && <p role="status" className="rounded-lg bg-mist px-3 py-2">{state.done}</p>}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={state.busy} className="btn btn-primary flex-1 disabled:opacity-60">{state.busy ? "Please wait…" : submit}</button>
         {onCancel && <button type="button" onClick={onCancel} className="btn btn-quiet border border-line">Cancel</button>}
       </div>

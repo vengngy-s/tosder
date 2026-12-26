@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { countryName } from "@/lib/countries";
 import { daysBetween, formatDates } from "@/lib/dates";
 import { deleteTrip, getTripAccess, visibilityLabel } from "@/lib/trips";
+import { BudgetSummary } from "./budget-summary";
 import { ConfirmButton } from "./confirm-button";
 import { Destinations } from "./destinations";
 import { Loading, LoadFailed } from "./load-states";
@@ -53,7 +54,7 @@ function Details({ id, userId }: { id: string; userId: string }) {
               {canEdit && <Link href={`/trips/edit?id=${trip.id}`} className="btn btn-primary gap-2"><Pencil size={18} aria-hidden />Edit</Link>}
               {isOwner && (
                 <ConfirmButton label="Delete trip" className="btn btn-quiet gap-2 border border-line" title={`Delete ${trip.title}?`}
-                  text="Its destinations and plans will be gone for everyone in the trip. You can't undo this." confirm="Delete trip"
+                  text="Its destinations, plans and expenses will be gone for everyone in the trip. You can't undo this." confirm="Delete trip"
                   action={async () => { await deleteTrip(trip); router.push("/trips"); }}><Trash2 size={18} aria-hidden />Delete</ConfirmButton>
               )}
             </div>
@@ -67,6 +68,7 @@ function Details({ id, userId }: { id: string; userId: string }) {
         </div>
       </section>
       <PlanSummary trip={trip} canEdit={canEdit} />
+      <BudgetSummary trip={trip} canEdit={canEdit} />
       <Destinations trip={trip} canEdit={canEdit} reload={result.reload} />
     </div>
   );

@@ -13,12 +13,13 @@ export type Mode = keyof typeof modes;
 
 type Text = string | null;
 export type Details = { booking_reference?: Text; website_url?: Text; phone?: Text; mode?: Mode; from_place?: Text; to_place?: Text; service_number?: Text };
-export type ItemFields = { title: string; category: Category; description: Text; notes: Text; location: Text; start_time: Text; end_time: Text; destination_id: Text };
+export type ItemFields = { title: string; category: Category; description: Text; notes: Text; location: Text; start_time: Text; end_time: Text; destination_id: Text;
+  estimated_cost: number | null; estimated_currency: Text; booked: boolean | null };
 export type Item = ItemFields & { id: string; itinerary_id: string; position: number; version: number; day: string; details: Details };
 type Row = Omit<Item, "day" | "details"> & { activities: Details | null; accommodations: Details | null; transportation: Details | null };
 
 const contact = "booking_reference,website_url,phone";
-const columns = `id,day,itinerary_items!item_day_same_trip(id,itinerary_id,title,category,description,notes,location,start_time,end_time,destination_id,position,version,
+const columns = `id,day,itinerary_items!item_day_same_trip(id,itinerary_id,title,category,description,notes,location,start_time,end_time,destination_id,estimated_cost,estimated_currency,booked,position,version,
   activities(${contact}),accommodations(${contact}),transportation(mode,from_place,to_place,service_number,booking_reference))`.replace(/\s+/g, "");
 
 /** Every activity of a trip, in day and then plan order. */
@@ -28,6 +29,7 @@ export async function listItems(tripId: string): Promise<Item[]> {
   return (data as unknown as { day: string; itinerary_items: Row[] }[])
     .flatMap(({ day, itinerary_items }) => itinerary_items.map(({ activities, accommodations, transportation, ...item }) => ({
       ...item, day, start_time: item.start_time?.slice(0, 5) ?? null, end_time: item.end_time?.slice(0, 5) ?? null,
+      estimated_cost: item.estimated_cost === null ? null : Number(item.estimated_cost),
       details: transportation ?? accommodations ?? activities ?? {},
     })))
     .sort((a, b) => a.day.localeCompare(b.day) || a.position - b.position);

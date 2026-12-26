@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { formatDay, today } from "@/lib/dates";
 import { categories, deleteItem, type Item, modes, moveItem, type PlanDay, timeRange } from "@/lib/itinerary";
+import { formatMoney } from "@/lib/money";
 import type { Trip } from "@/lib/trips";
 import { CategoryIcon } from "./category-icon";
 import { ConfirmButton } from "./confirm-button";
@@ -27,6 +28,12 @@ function ItemText({ item, trip }: { item: Item; trip: Trip }) {
       {timeRange(item) && <p className="font-semibold tabular-nums text-link">{timeRange(item)}</p>}
       <h3 className="break-words text-lg font-bold leading-snug">{item.title}</h3>
       <p className="break-words text-muted">{itemPlace(item, trip)}</p>
+      {(item.estimated_cost !== null || item.booked !== null) && (
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {item.estimated_cost !== null && <span className="font-semibold tabular-nums">{item.estimated_cost ? formatMoney(item.estimated_cost, item.estimated_currency!) : "Free"}</span>}
+          {item.booked !== null && <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${item.booked ? "bg-mist" : "bg-cap text-night"}`}>{item.booked ? "Booked" : "To book"}</span>}
+        </p>
+      )}
       {item.description && <p className="mt-2 max-w-[65ch] whitespace-pre-line break-words">{item.description}</p>}
       {item.notes && <p className="mt-2 max-w-[65ch] whitespace-pre-line break-words border-l-4 border-cap pl-3">{item.notes}</p>}
       {(booking_reference || website_url || phone) && (
