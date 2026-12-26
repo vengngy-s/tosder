@@ -63,12 +63,21 @@ export function ResetPasswordForm() {
   if (address) {
     return (
       <>
-        <Title>Choose a new password</Title>
-        <p className="mb-6 text-muted">If <strong className="break-all text-ink">{address}</strong> has an account, we sent it a code.</p>
+        <Title>Reset your password</Title>
+        <p>If <strong className="break-all">{address}</strong> has an account, we sent it a 6-digit code to choose a new password. The code works for a short time.</p>
+        <div className="my-6 rounded-lg bg-mist px-4 py-3">
+          <p className="font-semibold">No email after a few minutes?</p>
+          <p className="mt-1">
+            Check your spam folder. This email may not have an account yet. You can{" "}
+            <Link href="/sign-up" className="font-semibold text-forest underline">create an account</Link> or{" "}
+            <button type="button" onClick={() => setAddress("")} className="font-semibold text-forest underline">try another email</button>.
+          </p>
+        </div>
         <Form submit="Change password" action={async (values) => { await resetPassword(address, values.code, values.password); setDone(true); }}>
           {code}
           <Field label="New password" name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} hint="At least 8 characters" />
         </Form>
+        <Aside><Link href="/sign-in">Back to sign in</Link></Aside>
       </>
     );
   }
