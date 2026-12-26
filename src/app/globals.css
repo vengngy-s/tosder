@@ -1,17 +1,56 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   --color-ink: #12312c;
   --color-muted: #536b65;
   --color-line: #d5e0dc;
   --color-paper: #f2f6f4;
   --color-card: #ffffff;
+  --color-panel: #0077ff;
+  /* Always dark: text on yellow or white, whatever the theme. */
+  --color-night: #12312c;
+  --color-navy: #003c85;
+  --color-link: #0f5a4c;
+  --color-field: #8aa39c;
+  --color-danger: #8c1d18;
+  --color-danger-soft: #fdeceb;
+  --color-sky: #cfe8e4;
   --color-forest: #0f5a4c;
   --color-forest-deep: #0a4339;
   --color-mist: #cfe8e4;
   --color-cap: #ffc62b;
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-bricolage), var(--font-figtree), sans-serif;
+}
+
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #e9f1ef;
+  --color-muted: #a6bab5;
+  --color-line: #2c423d;
+  --color-paper: #0e1917;
+  --color-card: #172623;
+  --color-mist: #20403a;
+  --color-link: #63d3b8;
+  --color-field: #6f8c85;
+  --color-danger: #ffb4ab;
+  --color-danger-soft: #41201d;
+  --color-sky: #14283c;
+  --color-forest: #147365;
+  --color-forest-deep: #0c2f29;
+}
+
+/* The road scene, by day and by night. */
+:root {
+  --sun: #ffe08a; --hill-far: #9cc9c0; --hill-near: #6daa9b; --field-1: #a8cc6a; --field-2: #92bd57;
+  --field-3: #7dac4a; --field-4: #659a41; --road: #f3eddc; --lane: #fff; --leaf: #0f5a4c; --leaf-core: #0a4339; --trunk: #3d5a45;
+}
+[data-theme="dark"] {
+  --sun: #f3eed6; --hill-far: #1f3d4e; --hill-near: #19333f; --field-1: #21503a; --field-2: #1c4732;
+  --field-3: #183e2b; --field-4: #143525; --road: #5b6058; --lane: #a9ada2; --leaf: #0c312a; --leaf-core: #08231e; --trunk: #22392f;
 }
 
 body {
@@ -25,7 +64,7 @@ h1, h2, h3 {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-forest);
+  outline: 3px solid var(--color-link);
   outline-offset: 3px;
 }
 
@@ -43,10 +82,10 @@ h1, h2, h3 {
 @utility btn-primary {
   background: var(--color-forest);
   color: white;
-  &:hover { background: var(--color-forest-deep); }
+  &:hover { background: color-mix(in srgb, var(--color-forest), black 22%); }
 }
 @utility btn-quiet {
-  background: white;
+  background: var(--color-card);
   color: var(--color-ink);
   &:hover { background: var(--color-mist); }
 }

@@ -1,14 +1,15 @@
 import Link from "next/link";
+import { asset } from "@/lib/asset";
 
+/** The light version, with white lettering, is for the blue panel and dark backgrounds. */
 export function Logo({ href = "/", light = false }: { href?: string; light?: boolean }) {
+  const image = (file: string, className = "") => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={asset(file)} alt="Tosder" width={546} height={144} className={`h-11 w-auto ${className}`} />
+  );
   return (
-    <Link href={href} className={`inline-flex items-center gap-2.5 font-display text-2xl font-bold tracking-tight ${light ? "text-white" : "text-ink"}`}>
-      <svg viewBox="0 0 20 25" className="h-7" aria-hidden>
-        <path d="M1 24V10a9 9 0 0 1 18 0v14z" fill="#fff" stroke="#12312c" strokeWidth="1.6" />
-        <path d="M1 11v-1a9 9 0 0 1 18 0v1z" fill="#ffc62b" stroke="#12312c" strokeWidth="1.6" />
-        <path d="M6 15h8M10 15v6" stroke="#12312c" strokeWidth="2.2" />
-      </svg>
-      Tosder
+    <Link href={href} className="inline-block shrink-0 rounded-lg">
+      {light ? image("/logo-light.png") : <>{image("/logo.png", "dark:hidden")}{image("/logo-light.png", "hidden dark:block")}</>}
     </Link>
   );
 }

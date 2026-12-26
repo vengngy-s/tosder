@@ -75,3 +75,27 @@ test("resetting the password of an email with no account explains what to do", a
   await page.getByRole("link", { name: "create an account" }).click();
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
 });
+
+test("the theme is remembered, and the app can be installed", async ({ page }, info) => {
+  const phone = info.project.name === "iphone";
+  const html = page.locator("html");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("explore/");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  if (!phone) {
+    await page.getByRole("button", { name: "Light" }).click();
+    await expect(html).toHaveAttribute("data-theme", "light");
+    await page.reload();
+    await expect(html).toHaveAttribute("data-theme", "light");
+    await page.getByRole("button", { name: "System" }).click();
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await page.getByRole("button", { name: "Install app" }).click();
+    await expect(page.getByRole("dialog", { name: "Install Tosder" })).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  }
+  const address = await page.locator('link[rel="manifest"]').getAttribute("href");
+  const manifest = await (await page.request.get(new URL(address!, page.url()).href)).json();
+  expect(manifest.start_url).toBe("/tosder/dashboard/");
+  for (const icon of manifest.icons) expect((await page.request.get(new URL(icon.src, page.url()).href)).status(), icon.src).toBe(200);
+});

@@ -9,7 +9,7 @@ import { useSession } from "./session-provider";
 const email = <Field label="Email" name="email" type="email" autoComplete="email" required maxLength={254} />;
 const code = <Field label="6-digit code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" title="6 digits" required maxLength={6} />;
 const Title = ({ children }: { children: React.ReactNode }) => <h1 className="mb-6 text-3xl font-bold tracking-tight">{children}</h1>;
-const Aside = ({ children }: { children: React.ReactNode }) => <p className="mt-6 text-muted [&_a]:font-semibold [&_a]:text-forest [&_a]:underline">{children}</p>;
+const Aside = ({ children }: { children: React.ReactNode }) => <p className="mt-6 text-muted [&_a]:font-semibold [&_a]:text-link [&_a]:underline">{children}</p>;
 
 function useLeaveWhenSignedIn() {
   const { status } = useSession();
@@ -69,8 +69,8 @@ export function ResetPasswordForm() {
           <p className="font-semibold">No email after a few minutes?</p>
           <p className="mt-1">
             Check your spam folder. This email may not have an account yet. You can{" "}
-            <Link href="/sign-up" className="font-semibold text-forest underline">create an account</Link> or{" "}
-            <button type="button" onClick={() => setAddress("")} className="font-semibold text-forest underline">try another email</button>.
+            <Link href="/sign-up" className="font-semibold text-link underline">create an account</Link> or{" "}
+            <button type="button" onClick={() => setAddress("")} className="font-semibold text-link underline">try another email</button>.
           </p>
         </div>
         <Form submit="Change password" action={async (values) => { await resetPassword(address, values.code, values.password); setDone(true); }}>
