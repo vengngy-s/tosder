@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+
+test("visitors can browse, but not open private pages", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("link", { name: "Explore trips" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Explore" })).toBeVisible();
+  await expect(page.getByText("No published trips yet").or(page.getByText(/^By /).first())).toBeVisible();
+  for (const path of ["dashboard/", "trips/", "settings/"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  }
+});
+
+test("a traveller joins, stays signed in, edits their profile, and returns", async ({ page }, info) => {
+  const email = `ci-${info.project.name}-${Date.now()}@example.com`;
+  const password = crypto.randomUUID();
+  const heading = (name: string | RegExp) => expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+
+  await page.goto("sign-up/");
+  await page.getByLabel("Name").fill("Dara Test");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await heading("Hello, Dara");
+
+  // The session must survive a reload, even where the browser blocks cookies from other sites.
+  await page.reload();
+  await heading("Hello, Dara");
+
+  await page.goto("profile/");
+  await page.getByLabel("About you").fill("I like slow trains.");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Profile saved.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("About you")).toHaveValue("I like slow trains.");
+
+  for (const [path, name] of [["trips/", "My Trips"], ["group-trips/", "Group Trips"], ["notifications/", "Notifications"], ["messages/", "Messages"], ["settings/", "Settings"]]) {
+    await page.goto(path);
+    await heading(name);
+  }
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await heading("Welcome back");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("not-the-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "don't match" })).toBeVisible();
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await heading("Hello, Dara");
+});

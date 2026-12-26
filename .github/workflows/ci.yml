@@ -1,4 +1,4 @@
-name: CI
+name: Test and publish
 on:
   pull_request:
   push:
@@ -6,8 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  check:
+  test:
     runs-on: ubuntu-latest
+    env: { NEXT_PUBLIC_BASE_PATH: /tosder }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,28 +17,28 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm run build
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: screens, path: test-results, retention-days: 3 }
 
-  sign-in:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: test
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env: { POSTGRES_PASSWORD: postgres }
-        ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    permissions: { pages: write, id-token: write, contents: read }
+    concurrency: { group: pages }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    env: { NEXT_PUBLIC_BASE_PATH: /tosder, NEXT_PUBLIC_BACKEND: live }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: node scripts/temporary-clerk-keys.mjs
-      - run: npm run db:migrate
       - run: npm run build
-      - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with: { name: sign-in-screens, path: test-results, retention-days: 3 }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: out }
+      - id: deploy
+        uses: actions/deploy-pages@v4

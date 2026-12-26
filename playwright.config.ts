@@ -1,11 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
 
+/** Runs the exported site at /tosder, as GitHub Pages does, against the test copy of the backend. */
 export default defineConfig({
-  testDir: "tests/e2e",
+  testDir: "tests/browser",
   timeout: 90_000,
+  expect: { timeout: 20_000 },
   workers: 1,
-  reporter: [["list"], ["html", { open: "never" }]],
-  use: { baseURL: "http://localhost:3000", trace: "off", screenshot: "only-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: { command: "npm start", url: "http://localhost:3000", timeout: 60_000 },
+  use: { baseURL: "http://localhost:3000/tosder/", screenshot: "only-on-failure" },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "iphone", use: { ...devices["iPhone 15"] } },
+  ],
+  webServer: { command: "mkdir -p .site && rm -rf .site/tosder && cp -r out .site/tosder && python3 -m http.server 3000 -d .site", url: "http://localhost:3000/tosder/" },
 });
