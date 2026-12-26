@@ -20,6 +20,7 @@ the code is public. Every permission is therefore enforced inside the database.
 | Viewer | Yes | Yes | No | No |
 
 - `app.role_in(trip)` is the only place that decides someone's role. Every row rule uses it.
+- `app.me()` is who is asking. Never call Neon's `auth.uid()`: it can lose the person's identity on a new connection (see 0005).
 - Column rights decide which fields a browser may write. Owner, trip, version and token hashes are never writable.
 - Strangers read published trips only through the `public_trips` view, which lists its public columns.
 - Edits send the `version` they started from. If it has changed, nothing is saved and the person is told.

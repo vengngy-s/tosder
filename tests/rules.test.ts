@@ -12,7 +12,7 @@ const trip = id(10), published = id(11), day = id(20), expense = id(30);
 /** Runs one statement exactly as the browser would: as that person, under the row rules. */
 async function as(person: Person, sql: string) {
   return db.transaction(async (tx) => {
-    await tx.query("select set_config('test.uid', $1, true)", [person === "visitor" ? "" : people[person]]);
+    await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(person === "visitor" ? { role: "anonymous" } : { role: "authenticated", sub: people[person] })]);
     await tx.exec(`set local role ${person === "visitor" ? "anonymous" : "authenticated"}`);
     const result = await tx.query<Record<string, unknown>>(sql);
     return result.rows.length ? result.rows : Array.from({ length: result.affectedRows ?? 0 }, (): Record<string, unknown> => ({}));
@@ -24,9 +24,11 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(`
     create role authenticated; create role anonymous; create schema auth; create schema neon_auth;
-    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
     create table neon_auth."user" (id uuid primary key, name text, email text, "emailVerified" boolean, image text);`);
   for (const file of readdirSync("db/migrations").sort()) await db.exec(readFileSync(`db/migrations/${file}`, "utf8"));
+  // Neon's auth.uid() can't be trusted (see 0005), so nothing may call it.
+  await db.exec("create or replace function auth.uid() returns uuid language plpgsql as $$ begin raise 'auth.uid() must not be used'; end $$");
   for (const [name, uid] of Object.entries(people)) {
     await db.query(`insert into neon_auth."user" values ($1, $2, $3, $4, null)`, [uid, name === "viewer" ? " " : name, `${name}@example.com`, false]);
     if (name !== "stranger") await as(name as Person, "select * from start_session()");
@@ -155,6 +157,11 @@ describe("trips", () => {
 });
 
 describe("data rules", () => {
+  it("never relies on Neon's faulty auth.uid()", async () => {
+    const { rows } = await db.query(`select proname as name from pg_proc where pronamespace in ('app'::regnamespace, 'public'::regnamespace) and prosrc like '%auth.u%'
+      union all select policyname from pg_policies where concat(qual, with_check) like '%auth.u%'`);
+    expect(rows).toEqual([]);
+  });
   const fails = (sql: string, text: string) => expect(db.exec(sql).catch(async (e) => { await db.exec("rollback"); throw e; })).rejects.toThrow(text);
   it("has row rules on every table", async () => {
     const { rows } = await db.query("select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity");
