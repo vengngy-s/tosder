@@ -14,7 +14,8 @@ const Aside = ({ children }: { children: React.ReactNode }) => <p className="mt-
 function useLeaveWhenSignedIn() {
   const { status } = useSession();
   const router = useRouter();
-  useEffect(() => { if (status === "signed-in") router.replace("/dashboard"); }, [status, router]);
+  // "failed" means the person has a session but their account didn't load. The dashboard offers a retry.
+  useEffect(() => { if (status === "signed-in" || status === "failed") router.replace("/dashboard"); }, [status, router]);
 }
 
 function ConfirmEmail({ address }: { address: string }) {

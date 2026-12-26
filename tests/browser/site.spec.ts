@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(({ page }) => {
+  page.on("console", (message) => { if (["error", "warning"].includes(message.type())) console.log(`[browser] ${message.text()}`); });
+  page.on("response", (response) => { if (response.status() >= 400) console.log(`[browser] ${response.status()} ${new URL(response.url()).pathname}`); });
+});
+
 test("visitors can browse, but not open private pages", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("link", { name: "Explore trips" }).click();

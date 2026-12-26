@@ -10,7 +10,8 @@ type Value = State & { reload: () => Promise<void> };
 
 const SessionContext = createContext<Value | null>(null);
 
-async function load(): Promise<State> {
+/** Tries again after a short wait, because the backend can be waking up or the signal weak. */
+async function load(waits = [500, 2000]): Promise<State> {
   try {
     const claims = await currentClaims();
     if (!claims) return { status: "signed-out" };
@@ -18,7 +19,12 @@ async function load(): Promise<State> {
     if (error) throw error;
     return { status: "signed-in", user: { ...(data as unknown as Profile), email: claims.email } };
   } catch (error) {
-    console.error(error);
+    const [wait, ...rest] = waits;
+    if (wait) {
+      console.warn("Loading the account failed; trying again.", JSON.stringify(error), String(error));
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      return load(rest);
+    }
     return { status: "failed" };
   }
 }
