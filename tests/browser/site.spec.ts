@@ -54,3 +54,24 @@ test("a traveller joins, stays signed in, edits their profile, and returns", asy
   await page.getByRole("button", { name: "Sign in" }).click();
   await heading("Hello, Dara");
 });
+
+test("resetting the password of an email with no account explains what to do", async ({ page }) => {
+  const email = `ci-nobody-${Date.now()}@example.com`;
+  await page.goto("reset-password/");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page.getByText(`If ${email} has an account`)).toBeVisible();
+  await expect(page.getByText("This email may not have an account yet.")).toBeVisible();
+
+  await page.getByLabel("6-digit code").fill("000000");
+  await page.getByLabel("New password").fill(crypto.randomUUID());
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Your password was not changed" })).toBeVisible();
+
+  await page.getByRole("button", { name: "try another email" }).click();
+  await expect(page.getByRole("button", { name: "Send code" })).toBeVisible();
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByRole("link", { name: "create an account" }).click();
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+});
