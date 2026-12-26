@@ -8,7 +8,7 @@ test("planning the days of a trip", async ({ page }, info) => {
   const items = page.getByRole("listitem").getByRole("heading", { level: 3 });
   const add = async (day: string, values: Record<string, string>, category?: string) => {
     await button(`Add activity on ${day}`).click();
-    await page.getByLabel("Activity").fill(values.name);
+    await page.getByLabel("Activity", { exact: true }).fill(values.name);
     if (category) await page.getByLabel("Category").selectOption({ label: category });
     for (const [label, value] of Object.entries(values)) if (label !== "name") await page.getByLabel(label, { exact: true }).fill(value);
     await button("Add activity").click();
