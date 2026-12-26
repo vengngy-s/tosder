@@ -48,7 +48,7 @@ function Details({ id, userId }: { id: string; userId: string }) {
       <TripTabs id={trip.id} current="view" />
       <section className="overflow-hidden rounded-2xl border border-line bg-card">
         <div className="relative">
-          <TripCover id={trip.id} className="h-40 w-full sm:h-56" />
+          <TripCover trip={trip} sizes="100vw" credit className="h-52 w-full sm:h-80" />
           <TripStone trip={trip} className="absolute bottom-0 right-5 origin-bottom-right scale-125 border-b-0 sm:right-8" />
         </div>
         <div className="p-5 sm:p-7">

@@ -3,9 +3,11 @@ import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { countries, countryName } from "@/lib/countries";
 import { UserError } from "@/lib/errors";
+import { placePhoto } from "@/lib/photos";
 import { addDestination, type Destination, type DestinationDetails, moveDestination, type Trip, updateDestination } from "@/lib/trips";
 import { ConfirmButton } from "./confirm-button";
 import { Field, Form, SelectField } from "./form";
+import { PlacePhoto } from "./trip-cover";
 
 const read = (values: Record<string, string>): DestinationDetails => {
   if (!values.name.trim()) throw new UserError("Enter the name of the place.");
@@ -26,6 +28,11 @@ function DestinationForm({ item, country, save, close }: { item?: Destination; c
       </Form>
     </div>
   );
+}
+
+function Thumbnail({ place }: { place: Destination }) {
+  const photo = placePhoto(place);
+  return photo && <PlacePhoto photo={photo} sizes="6rem" className="mb-2 h-16 w-24 shrink-0 rounded-lg" />;
 }
 
 const iconButton = "grid size-11 place-items-center rounded-lg hover:bg-mist disabled:opacity-30 disabled:hover:bg-transparent";
@@ -61,10 +68,13 @@ export function Destinations({ trip, canEdit, reload }: { trip: Trip; canEdit: b
               ? <DestinationForm item={item} country={null} close={() => setOpen(null)} save={async (details) => { await updateDestination(item, details); await reload(); }} />
               : (
                 <div className="flex flex-wrap items-start justify-between gap-x-4">
-                  <div className="min-w-0 flex-1 basis-48 pt-0.5">
+                  <div className="flex min-w-0 flex-1 basis-60 gap-4 pt-0.5">
+                    <Thumbnail place={item} />
+                    <div className="min-w-0">
                     <h3 className="break-words text-lg font-bold">{item.name}</h3>
                     <p className="break-words text-muted">{[item.address, countryName(item.country_code)].filter(Boolean).join(", ")}</p>
                     {item.description && <p className="mt-1 whitespace-pre-line break-words">{item.description}</p>}
+                    </div>
                   </div>
                   {canEdit && (
                     <div className="-ml-2.5 flex">
