@@ -7,6 +7,11 @@ const format = (date: string, options: Intl.DateTimeFormatOptions) => new Intl.D
 export function today(now = new Date()) {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 }
+export const addDays = (date: string, days: number) => new Date(toTime(date) + days * day).toISOString().slice(0, 10);
+export const formatDay = (date: string, length: "long" | "short" = "long") => format(date, { weekday: length, day: "numeric", month: length });
+/** Monday is 0. */
+export const weekday = (date: string) => (new Date(toTime(date)).getUTCDay() + 6) % 7;
+export const monthName = (date: string) => format(date, { month: "short" });
 export const daysBetween = (from: string, to: string) => Math.round((toTime(to) - toTime(from)) / day);
 
 export function formatDates(start: string | null, end: string | null) {

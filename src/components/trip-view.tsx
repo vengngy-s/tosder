@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { countryName } from "@/lib/countries";
 import { daysBetween, formatDates } from "@/lib/dates";
-import { db } from "@/lib/db";
-import { deleteTrip, getTrip, visibilityLabel } from "@/lib/trips";
+import { deleteTrip, getTripAccess, visibilityLabel } from "@/lib/trips";
 import { ConfirmButton } from "./confirm-button";
 import { Destinations } from "./destinations";
 import { Loading, LoadFailed } from "./load-states";
+import { PlanSummary } from "./plan-summary";
 import { RequireUser } from "./session-provider";
 import { StatusBadge, TripStone } from "./trip-card";
 import { TripCover } from "./trip-cover";
 import { TripNotFound } from "./trip-not-found";
+import { TripTabs } from "./trip-tabs";
 import { useLoad } from "./use-load";
 
 export function TripView() {
@@ -20,21 +21,9 @@ export function TripView() {
   return <RequireUser>{(user) => <Details id={id} userId={user.user_id} />}</RequireUser>;
 }
 
-/** The trip, who owns it, and what this person may do. The database enforces the same limits. */
-async function load(id: string, userId: string) {
-  const trip = await getTrip(id);
-  if (!trip) return null;
-  const [owner, membership] = await Promise.all([
-    db.from("user_profiles").select("display_name").eq("user_id", trip.owner_id).maybeSingle(),
-    db.from("trip_members").select("role").eq("trip_id", id).eq("user_id", userId).maybeSingle(),
-  ]);
-  const isOwner = trip.owner_id === userId;
-  return { trip, isOwner, canEdit: isOwner || membership.data?.role === "editor", ownerName: isOwner ? "You" : String(owner.data?.display_name ?? "Unknown") };
-}
-
 function Details({ id, userId }: { id: string; userId: string }) {
   const router = useRouter();
-  const result = useLoad(() => load(id, userId), `${id} ${userId}`);
+  const result = useLoad(() => getTripAccess(id, userId), `${id} ${userId}`);
   if (result.status === "loading") return <Loading />;
   if (result.status === "failed") return <LoadFailed what="This trip" retry={() => void result.reload()} />;
   if (!result.data) return <TripNotFound />;
@@ -48,6 +37,7 @@ function Details({ id, userId }: { id: string; userId: string }) {
   ];
   return (
     <div className="space-y-6">
+      <TripTabs id={trip.id} current="view" />
       <section className="overflow-hidden rounded-2xl border border-line bg-card">
         <div className="relative">
           <TripCover id={trip.id} className="h-40 w-full sm:h-56" />
@@ -76,6 +66,7 @@ function Details({ id, userId }: { id: string; userId: string }) {
           </dl>
         </div>
       </section>
+      <PlanSummary trip={trip} canEdit={canEdit} />
       <Destinations trip={trip} canEdit={canEdit} reload={result.reload} />
     </div>
   );

@@ -156,6 +156,59 @@ describe("trips", () => {
   });
 });
 
+describe("daily plan", () => {
+  const plan = id(60);
+  const [breakfast, boat, dinner, walk] = [id(70), id(71), id(72), id(73)];
+  const save = (item: string, day: string, title: string, start: string | null, more: { version?: number; category?: string; details?: object; trip?: string } = {}) =>
+    `select save_item('${more.trip ?? plan}', '${item}', ${more.version ?? "null"}, '${day}', '${JSON.stringify({ title, start_time: start, category: more.category ?? "other" })}', '${JSON.stringify(more.details ?? {})}')`;
+  const days = async () => Object.fromEntries((await as("viewer", `select d.day::text as day, string_agg(i.title, ', ' order by i.position) as items from itineraries d
+    join itinerary_items i on i.itinerary_id = d.id where d.trip_id = '${plan}' and i.deleted_at is null group by d.day order by d.day`)).map((row) => [row.day, row.items]));
+  const version = async (item: string) => Number((await as("owner", `select version from itinerary_items where id = '${item}'`))[0].version);
+
+  beforeAll(async () => {
+    await as("owner", `insert into trips (id, owner_id, title, start_date, end_date) values ('${plan}', '${people.owner}', 'Coast', '2027-01-07', '2027-01-09')`);
+    await db.exec(`insert into trip_members values ('${plan}', '${people.editor}', 'editor'), ('${plan}', '${people.viewer}', 'viewer')`);
+  });
+  it("puts activities in time order, and those without a time last", async () => {
+    await as("owner", save(dinner, "2027-01-07", "Dinner", "19:00"));
+    await as("editor", save(walk, "2027-01-07", "Walk", null));
+    await as("editor", save(breakfast, "2027-01-07", "Breakfast", "08:00"));
+    await as("editor", save(boat, "2027-01-07", "Boat", "10:30", { category: "transportation", details: { mode: "boat", from_place: "Kampot", to_place: "Kep" } }));
+    expect(await days()).toEqual({ "2027-01-07": "Breakfast, Boat, Dinner, Walk" });
+    expect(await as("viewer", `select mode, to_place from transportation where item_id = '${boat}'`)).toEqual([{ mode: "boat", to_place: "Kep" }]);
+    expect(await as("owner", `select created_by from itinerary_items where id = '${boat}'`)).toEqual([{ created_by: people.editor }]);
+  });
+  it("keeps a hand-made order when only the text changes", async () => {
+    const [{ day }] = await as("owner", `select itinerary_id as day from itinerary_items where id = '${walk}'`);
+    await as("editor", `select reorder_items('${day}', array['${walk}', '${breakfast}', '${boat}', '${dinner}']::uuid[])`);
+    expect(await version(walk)).toBe(1);
+    await as("editor", save(walk, "2027-01-07", "River walk", null, { version: 1 }));
+    expect(await days()).toEqual({ "2027-01-07": "River walk, Breakfast, Boat, Dinner" });
+  });
+  it("moves an activity to another day, and swaps its details with its category", async () => {
+    await as("owner", save(boat, "2027-01-08", "Boat trip", "09:00", { version: await version(boat), category: "outdoor", details: { website_url: "https://example.com" } }));
+    expect(await days()).toEqual({ "2027-01-07": "River walk, Breakfast, Dinner", "2027-01-08": "Boat trip" });
+    expect(await count("owner", `select * from transportation where item_id = '${boat}'`)).toBe(0);
+    expect(await as("owner", `select website_url from activities where item_id = '${boat}'`)).toEqual([{ website_url: "https://example.com" }]);
+  });
+  it("refuses people without edit rights, old versions and unsafe links", async () => {
+    for (const person of ["viewer", "outsider", "visitor"] as const) {
+      expect(await count(person, save(id(74), "2027-01-07", "Sneaky", null)), person).toBe("refused");
+      expect(await count(person, save(dinner, "2027-01-07", "Sneaky", null, { version: 1 })), person).toBe("refused");
+    }
+    await expect(as("editor", save(boat, "2027-01-08", "Late", null, { version: 1 }))).rejects.toMatchObject({ code: "TS409" });
+    await expect(as("editor", save(id(75), "2027-01-08", "Bad", null, { details: { website_url: "javascript:alert(1)" } }))).rejects.toThrow("activity_website");
+    expect(await count("editor", save(dinner, "2027-01-07", "Stolen", null, { version: await version(dinner), trip: trip }))).toBe("refused");
+    expect(await days()).toEqual({ "2027-01-07": "River walk, Breakfast, Dinner", "2027-01-08": "Boat trip" });
+  });
+  it("moves the plan when the whole trip moves, but not when its length changes", async () => {
+    await as("editor", `update trips set start_date = '2027-01-08', end_date = '2027-01-10' where id = '${plan}'`);
+    expect(Object.keys(await days())).toEqual(["2027-01-08", "2027-01-09"]);
+    await as("editor", `update trips set start_date = '2027-01-06' where id = '${plan}'`);
+    expect(Object.keys(await days())).toEqual(["2027-01-08", "2027-01-09"]);
+  });
+});
+
 describe("data rules", () => {
   it("never relies on Neon's faulty auth.uid()", async () => {
     const { rows } = await db.query(`select proname as name from pg_proc where pronamespace in ('app'::regnamespace, 'public'::regnamespace) and prosrc like '%auth.u%'
