@@ -7,19 +7,21 @@ export type Trip = {
   id: string; owner_id: string; title: string; description: string | null; country_code: string | null;
   start_date: string | null; end_date: string | null; visibility: Visibility; currency: string; version: number; created_at: string; updated_at: string;
   destinations: Destination[];
+  /** Everyone except the owner. */
+  trip_members: { user_id: string }[];
 };
 export type TripDetails = Pick<Trip, "title" | "description" | "country_code" | "start_date" | "end_date">;
 export type DestinationDetails = Pick<Destination, "name" | "description" | "country_code" | "address">;
 
 export const visibilities: { value: Visibility; label: string; text: string }[] = [
-  { value: "private", label: "Private", text: "Only you and people you add." },
+  { value: "private", label: "Private", text: "Only you and people you invite." },
   { value: "invite_only", label: "Invite Only", text: "You and people who join with your link." },
   { value: "public", label: "Public", text: "Anyone can find it in Explore. They see its title, description, country, dates and your name." },
 ];
 export const visibilityLabel = (value: Visibility) => visibilities.find((item) => item.value === value)!.label;
 
 const columns = `id,owner_id,title,description,country_code,start_date,end_date,visibility,currency,version,created_at,updated_at,
-  destinations!destinations_trip_id_fkey(id,name,description,country_code,address,position,version)`.replace(/\s+/g, "");
+  destinations!destinations_trip_id_fkey(id,name,description,country_code,address,position,version),trip_members(user_id)`.replace(/\s+/g, "");
 export const changedElsewhere = "Someone else changed this while you were editing. Refresh the page to see the latest version, then try again.";
 
 function tidy(trip: Trip): Trip {

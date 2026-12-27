@@ -43,7 +43,7 @@ export function PlacePhoto({ photo, sizes, className = "", children }: { photo: 
   );
 }
 
-type Props = { trip: Pick<Trip, "id" | "title" | "country_code"> & { destinations?: Trip["destinations"] }; sizes?: string; credit?: boolean; className?: string };
+type Props = { trip: Pick<Trip, "id" | "title" | "country_code"> & { destinations?: Pick<Trip["destinations"][number], "name" | "country_code">[] }; sizes?: string; credit?: boolean; className?: string };
 
 export function TripCover({ trip, sizes = "(min-width: 1280px) 25rem, (min-width: 640px) 50vw, 100vw", credit, className = "" }: Props) {
   const photo = tripPhoto(trip);

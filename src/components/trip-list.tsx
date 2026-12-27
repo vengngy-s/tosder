@@ -5,6 +5,7 @@ import { useState } from "react";
 import { countryName } from "@/lib/countries";
 import { statusLabels, tripStatus, type Status } from "@/lib/dates";
 import { listTrips, type Trip } from "@/lib/trips";
+import { Invitations, loadInvitations } from "./invitations";
 import { Loading, LoadFailed } from "./load-states";
 import { EmptyState, PageHeader } from "./page-parts";
 import { PhotoCreditsLink } from "./photo-credits-link";
@@ -33,11 +34,14 @@ const Actions = () => (
 );
 
 export function TripList({ kind }: { kind: "mine" | "group" }) {
-  return <RequireUser>{(user) => <Trips kind={kind} userId={user.user_id} />}</RequireUser>;
+  return <RequireUser>{(user) => <Trips kind={kind} userId={user.user_id} email={user.email} />}</RequireUser>;
 }
 
-function Trips({ kind, userId }: { kind: "mine" | "group"; userId: string }) {
-  const trips = useLoad(listTrips, userId);
+/** Loaded together, so nothing moves down the page after it appears. */
+const loadGroups = async () => { const [trips, invitations] = await Promise.all([listTrips(), loadInvitations()]); return { trips, invitations }; };
+
+function Trips({ kind, userId, email }: { kind: "mine" | "group"; userId: string; email: string }) {
+  const trips = useLoad(loadGroups, userId);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<Status | "all">("all");
   const [sort, setSort] = useState<keyof typeof sorts>("next");
@@ -46,18 +50,20 @@ function Trips({ kind, userId }: { kind: "mine" | "group"; userId: string }) {
   const mine = kind === "mine";
   const header = mine
     ? <PageHeader title="My Trips" action={<Actions />}>Every trip you create, from a day out to a long journey.</PageHeader>
-    : <PageHeader title="Group Trips">Trips that friends and family have invited you to.</PageHeader>;
+    : <PageHeader title="Group Trips">Trips you share with friends and family.</PageHeader>;
   if (trips.status === "loading") return <>{header}<Loading /></>;
   if (trips.status === "failed") return <>{header}<LoadFailed what="Your trips" retry={() => void trips.reload()} /></>;
 
-  const all = trips.data.filter((trip) => (trip.owner_id === userId) === mine);
+  const invitations = <Invitations list={trips.data.invitations} email={email} reload={trips.reload} />;
+  const all = trips.data.trips.filter((trip) => (mine ? trip.owner_id === userId : trip.trip_members.length > 0));
   if (!all.length) {
     return (
       <>
         {header}
+        {invitations}
         {mine
           ? <EmptyState icon={Luggage} title="No trips yet">Start with a name. You can add dates and destinations whenever you know them.</EmptyState>
-          : <EmptyState icon={UsersRound} title="No group trips yet">When you join someone&apos;s trip, it will appear here.</EmptyState>}
+          : <EmptyState icon={UsersRound} title="No group trips yet">To start one, open any of your trips and choose People. Trips you join appear here too.</EmptyState>}
       </>
     );
   }
@@ -68,6 +74,7 @@ function Trips({ kind, userId }: { kind: "mine" | "group"; userId: string }) {
   return (
     <>
       {header}
+      {invitations}
       <div className="mb-6 flex flex-wrap gap-3">
         <input type="search" aria-label="Search trips" placeholder="Search by name or place" value={search} onChange={(event) => setSearch(event.target.value)} className={`${control} min-w-0 flex-1 basis-56`} />
         <select aria-label="Status" value={status} onChange={(event) => setStatus(event.target.value as Status | "all")} className={control}>
