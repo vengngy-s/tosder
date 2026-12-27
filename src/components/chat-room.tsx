@@ -102,7 +102,7 @@ function Conversation({ tripId, userId, people, refreshPeople }: { tripId: strin
           </div>
         )}
         {!list.length && <div className="m-auto max-w-sm py-10 text-center"><h2 className="text-xl font-bold">No messages yet</h2><p className="mt-1.5 text-muted">Everyone in this trip can read and write here. People who join later can read it too.</p></div>}
-        <ol role="log" aria-label="Messages">
+        <div role="log" aria-label="Messages"><ol>
           {arrange(list).map(({ message, newDay, first, last }) => (
             <li key={message.id}>
               {newDay && <p className="my-4 text-center text-sm font-semibold text-muted">{dayLabel(message.created_at)}</p>}
@@ -110,7 +110,7 @@ function Conversation({ tripId, userId, people, refreshPeople }: { tripId: strin
                 remove={() => chat.remove(message.id)} retry={() => void chat.retry(message)} discard={() => chat.discard(message.id)} />
             </li>
           ))}
-        </ol>
+        </ol></div>
       </div>
       <div className="sticky bottom-0 -mx-4 border-t border-line bg-paper px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12">
         {unseen && <button type="button" onClick={toEnd} className="btn btn-primary absolute -top-14 left-1/2 -translate-x-1/2 gap-2 shadow-lg"><ArrowDown size={18} aria-hidden />New messages</button>}

@@ -34,5 +34,5 @@ export function UnreadBadge({ className = "" }: { className?: string }) {
 }
 export function UnreadText() {
   const count = useUnread();
-  return count > 0 && <span className="sr-only">, {count > 99 ? "over 99" : count} new</span>;
+  return count > 0 && <span className="sr-only"> ({count > 99 ? "over 99" : count} new)</span>;
 }

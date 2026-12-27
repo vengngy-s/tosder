@@ -50,7 +50,7 @@ test("friends chat about a trip, and new messages arrive by themselves", async (
 
   // She sees that something is new, opens it, and the count goes away.
   await page.goto("messages/");
-  await expect(page.getByRole("link", { name: /(Messages|Chat), 1 new/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^(Messages|Chat) ?\(1 new\)$/ })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Chat test" })).toContainText("Dara: Hello!");
   await page.getByRole("link", { name: "Chat test" }).click();
   await expect(log(page)).toContainText("Hello! The map");
@@ -82,7 +82,7 @@ test("friends chat about a trip, and new messages arrive by themselves", async (
   await expect(friend.getByText("Not sent.")).toHaveCount(0);
   await page.getByRole("link", { name: "All messages" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Chat test" })).toContainText("Dara: From the tunnel");
-  await expect(page.getByRole("link", { name: /(Messages|Chat), \d+ new/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^(Messages|Chat) ?\(\d+ new\)$/ })).toHaveCount(0);
 
   // A long history opens at the end, and earlier messages load on request.
   await friend.evaluate(() => window.scrollTo(0, 0));
