@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, Eye, MapPin, MessageCircle, Pencil, Trash2, UserRound } from "lucide-react";
+import { CalendarDays, Compass, Eye, MapPin, MessageCircle, Pencil, Trash2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { loadMoney } from "@/lib/budget";
@@ -40,7 +40,7 @@ function Details({ id, userId }: { id: string; userId: string }) {
   const facts = [
     { icon: CalendarDays, label: "Dates", value: `${formatDates(trip.start_date, trip.end_date)}${days ? `, ${days} ${days === 1 ? "day" : "days"}` : ""}` },
     { icon: MapPin, label: "Main country", value: countryName(trip.country_code) ?? "Not chosen yet" },
-    { icon: Eye, label: "Visibility", value: visibilityLabel(trip.visibility) },
+    { icon: Eye, label: "Visibility", value: trip.visibility === "public" ? `Public, ${trip.show_plan ? "with" : "without"} the plan` : visibilityLabel(trip.visibility) },
     { icon: UserRound, label: "Owner", value: ownerName },
   ];
   return (
@@ -58,6 +58,7 @@ function Details({ id, userId }: { id: string; userId: string }) {
               <p className="mt-3"><StatusBadge trip={trip} /></p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {trip.visibility === "public" && <Link href={`/explore/trip?id=${trip.id}`} className="btn btn-quiet gap-2 border border-line"><Compass size={18} aria-hidden />Public page</Link>}
               {trip.trip_members.length > 0 && <Link href={`/messages/chat?id=${trip.id}`} className="btn btn-quiet gap-2 border border-line"><MessageCircle size={18} aria-hidden />Chat</Link>}
               {canEdit && <Link href={`/trips/edit?id=${trip.id}`} className="btn btn-primary gap-2"><Pencil size={18} aria-hidden />Edit</Link>}
               {isOwner && (

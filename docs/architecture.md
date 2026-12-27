@@ -64,6 +64,9 @@ the code is public. Every permission is therefore enforced inside the database.
 - **Notifications:** the database writes them (triggers in 0014), so a change counts whichever page or device made it. One person's plan
   changes share a line until it is read or 3 hours old; an expense has one line, for the people who pay or share it. New messages and
   invitations are counted where they live, not copied. They show inside Tosder only; alerts on a phone are not built.
+- **Public trips:** strangers never read the tables. `app.public_card` and `open_public_trip` (0015) build what they may see, and the rule
+  tests check that notes, money, bookings, members and the address of where people slept are not in it. Places and the plan show only if the owner chose
+  that (`show_plan`). `copy_trip` copies the same public part. Reports go to `trip_reports`, which only Neon's console can read.
 - **Currencies:** every amount keeps the currency it was typed in. Totals use the trip's main currency and the rates people enter
   for that trip. An amount without a rate is left out, and the page says so.
 - **Planned amounts:** a category's own amount replaces the estimates of its activities.

@@ -5,22 +5,24 @@ export type Visibility = "private" | "invite_only" | "public";
 export type Destination = { id: string; name: string; description: string | null; country_code: string | null; address: string | null; position: number; version: number };
 export type Trip = {
   id: string; owner_id: string; title: string; description: string | null; country_code: string | null;
-  start_date: string | null; end_date: string | null; visibility: Visibility; currency: string; version: number; created_at: string; updated_at: string;
+  start_date: string | null; end_date: string | null; visibility: Visibility; show_plan: boolean; currency: string; version: number; created_at: string; updated_at: string;
   destinations: Destination[];
   /** Everyone except the owner. */
   trip_members: { user_id: string }[];
 };
 export type TripDetails = Pick<Trip, "title" | "description" | "country_code" | "start_date" | "end_date">;
+/** Who can see a trip, and whether a public one also shows its places and daily plan. */
+export type Shown = { visibility: Visibility; show_plan: boolean };
 export type DestinationDetails = Pick<Destination, "name" | "description" | "country_code" | "address">;
 
 export const visibilities: { value: Visibility; label: string; text: string }[] = [
   { value: "private", label: "Private", text: "Only you and people you invite." },
   { value: "invite_only", label: "Invite Only", text: "You and people who join with your link." },
-  { value: "public", label: "Public", text: "Anyone can find it in Explore. They see its title, description, country, dates and your name." },
+  { value: "public", label: "Public", text: "Anyone can find it in Explore. They see its title, description, country, dates and your name. Never your budget, expenses, chat or who travels with you." },
 ];
 export const visibilityLabel = (value: Visibility) => visibilities.find((item) => item.value === value)!.label;
 
-const columns = `id,owner_id,title,description,country_code,start_date,end_date,visibility,currency,version,created_at,updated_at,
+const columns = `id,owner_id,title,description,country_code,start_date,end_date,visibility,show_plan,currency,version,created_at,updated_at,
   destinations!destinations_trip_id_fkey(id,name,description,country_code,address,position,version),trip_members(user_id)`.replace(/\s+/g, "");
 export const changedElsewhere = "Someone else changed this while you were editing. Refresh the page to see the latest version, then try again.";
 
@@ -55,7 +57,7 @@ export async function getTrip(id: string): Promise<Trip | null> {
   return data ? tidy(data as unknown as Trip) : null;
 }
 
-export async function createTrip(ownerId: string, trip: TripDetails & { visibility: Visibility }) {
+export async function createTrip(ownerId: string, trip: TripDetails & Shown) {
   const id = crypto.randomUUID();
   const { error } = await db.from("trips").insert({ id, owner_id: ownerId, ...trip });
   if (error) throw error;
@@ -63,7 +65,7 @@ export async function createTrip(ownerId: string, trip: TripDetails & { visibili
 }
 
 /** Saves only if nobody changed the trip since it was opened. */
-export async function updateTrip(trip: Trip, changes: Partial<TripDetails & { visibility: Visibility; deleted_at: string }>) {
+export async function updateTrip(trip: Trip, changes: Partial<TripDetails & Shown & { deleted_at: string }>) {
   const { data, error } = await db.from("trips").update(changes).eq("id", trip.id).eq("version", trip.version).select("id");
   if (error) throw error;
   if (!data.length) throw new UserError(changedElsewhere);
