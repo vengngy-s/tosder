@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { keptInvitation } from "@/lib/people";
+import { pageAfterSignIn } from "@/lib/people";
 import { resetPassword, sendResetCode, signIn, signUp } from "@/lib/session";
 import { Field, Form } from "./form";
 import { useSession } from "./session-provider";
@@ -16,7 +16,7 @@ function useLeaveWhenSignedIn() {
   const { status } = useSession();
   const router = useRouter();
   // "failed" means the person has a session but their account didn't load. The dashboard offers a retry.
-  useEffect(() => { if (status === "signed-in" || status === "failed") { const invitation = keptInvitation(); router.replace(invitation ? `/join#${invitation}` : "/dashboard"); } }, [status, router]);
+  useEffect(() => { if (status === "signed-in" || status === "failed") router.replace(pageAfterSignIn()); }, [status, router]);
 }
 
 export function SignInForm() {

@@ -9,7 +9,3 @@ export const db = new NeonPostgrestClient({
 });
 
 export type Profile = { user_id: string; display_name: string; bio: string | null; avatar_url: string | null };
-export type PublicTrip = {
-  id: string; title: string; description: string | null; country_code: string | null;
-  start_date: string | null; end_date: string | null; traveller: string;
-};
