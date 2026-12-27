@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, Eye, MapPin, Pencil, Trash2, UserRound } from "lucide-react";
+import { CalendarDays, Eye, MapPin, MessageCircle, Pencil, Trash2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { loadMoney } from "@/lib/budget";
@@ -57,7 +57,8 @@ function Details({ id, userId }: { id: string; userId: string }) {
               <h1 className="break-words text-3xl font-bold tracking-tight sm:text-4xl">{trip.title}</h1>
               <p className="mt-3"><StatusBadge trip={trip} /></p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {trip.trip_members.length > 0 && <Link href={`/messages/chat?id=${trip.id}`} className="btn btn-quiet gap-2 border border-line"><MessageCircle size={18} aria-hidden />Chat</Link>}
               {canEdit && <Link href={`/trips/edit?id=${trip.id}`} className="btn btn-primary gap-2"><Pencil size={18} aria-hidden />Edit</Link>}
               {isOwner && (
                 <ConfirmButton label="Delete trip" className="btn btn-quiet gap-2 border border-line" title={`Delete ${trip.title}?`}
