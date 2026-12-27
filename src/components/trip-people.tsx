@@ -47,7 +47,7 @@ function People({ id, userId }: { id: string; userId: string }) {
         </ul>
         {!isOwner && (
           <div className="mt-5 border-t border-line pt-5">
-            <ConfirmButton label="Leave trip" className="btn btn-quiet gap-2 border border-line" title={`Leave ${trip.title}?`} text="You will no longer see this trip. Expenses you recorded stay in it. To come back, you need a new invitation."
+            <ConfirmButton label="Leave trip" className="btn btn-quiet gap-2 border border-line" title={`Leave ${trip.title}?`} text="You will no longer see this trip. Its expenses, and what you owe, stay as they are. To come back, you need a new invitation."
               confirm="Leave trip" action={async () => { await removeMember(trip.id, userId); router.push("/group-trips"); }}><LogOut size={18} aria-hidden />Leave trip</ConfirmButton>
           </div>
         )}
@@ -74,7 +74,7 @@ function Person({ trip, member, isYou, isOwner, reload }: { trip: Trip; member: 
         <div className="flex gap-2">
           <select aria-label={`What ${member.name} can do`} value={member.role} disabled={state === "saving"} onChange={(event) => void change(event.target.value as Role)} className="h-11 rounded-lg border border-field bg-card px-3 text-base text-ink disabled:opacity-60">{roleOptions}</select>
           <ConfirmButton label={`Remove ${member.name}`} className="grid size-11 place-items-center rounded-lg border border-line hover:bg-mist" title={`Remove ${member.name}?`}
-            text="They will no longer see this trip. Expenses they recorded stay in it. The join link will stop working too, so make a new one if you need it."
+            text="They will no longer see this trip. Its expenses, and what they owe, stay as they are. The join link will stop working too, so make a new one if you need it."
             confirm="Remove" action={async () => { await removeMember(trip.id, member.user_id); await reload(); }}><UserMinus size={19} aria-hidden /></ConfirmButton>
         </div>
       ) : <span className="text-muted">{roleLabel(member.role)}</span>}

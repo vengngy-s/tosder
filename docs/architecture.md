@@ -26,7 +26,8 @@ the code is public. Every permission is therefore enforced inside the database.
 - Edits send the `version` they started from. If it has changed, nothing is saved and the person is told.
 - `save_item` saves an activity, its day and its details together, and puts it in time order. Changing only the order is not an edit.
 - When both trip dates move by the same number of days, a trigger moves the daily plan too.
-- Browsers can only read expenses. `save_expense` and `delete_expense` write them, so nobody can record a payment for someone else.
+- Browsers can only read expenses and paybacks. Functions write them (0010) and check that everyone in them belongs to the trip. Anyone who can
+  edit the trip may record what someone else paid, and the page shows who added it.
 - `import_trip` saves a whole trip from an Excel file in one step, through the same functions as the site. The file is read in the
   browser and never uploaded. `src/lib/import.ts` says which columns it reads. `scripts/make-template.py` makes the template.
 - Invitations are written only by functions (0009). An emailed invitation works only for an account with that address: with its secret link,
@@ -45,7 +46,9 @@ the code is public. Every permission is therefore enforced inside the database.
   Email invitations must check `emailVerified` before trusting one. Password reset still emails a code.
 - **Visibility:** Private trips add people by email. Invite Only trips also allow a join link. Public trips can be discovered.
 - **Invitations:** Tosder sends no email itself. The owner passes on the link in any chat app. The secret follows a `#`, so no server sees it.
-- **Expenses:** equal and custom splits. "Who owes whom" is paid minus owed.
+- **Expenses:** one person pays; the cost is split equally or by exact amounts. The database decides equal shares, and the odd cents go to
+  different people for different expenses. "Who owes whom" is paid minus share plus paybacks, in the main currency (`src/lib/split.ts`).
+  Paybacks are kept in `settlements`. People who leave keep their part and their name.
 - **Currencies:** every amount keeps the currency it was typed in. Totals use the trip's main currency and the rates people enter
   for that trip. An amount without a rate is left out, and the page says so.
 - **Planned amounts:** a category's own amount replaces the estimates of its activities.
@@ -63,4 +66,4 @@ the code is public. Every permission is therefore enforced inside the database.
 
 ## Phases
 
-1. Foundation (done) 2. User management (done, except photos and Google) 3. Trips (done, except photos and documents) 4. Itineraries (done, except photos) 5. Group collaboration (invitations and people done; chat and live updates to do) 6. Budget and expenses (done, except splits and totals by member) 7. Public community 8. Offline 9. Notifications and launch
+1. Foundation (done) 2. User management (done, except photos and Google) 3. Trips (done, except photos and documents) 4. Itineraries (done, except photos) 5. Group collaboration (invitations and people done; chat and live updates to do) 6. Budget and expenses (done) 7. Public community 8. Offline 9. Notifications and launch

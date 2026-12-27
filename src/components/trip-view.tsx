@@ -75,7 +75,7 @@ function Details({ id, userId }: { id: string; userId: string }) {
         </div>
       </section>
       <PlanSummary trip={trip} items={money.items} canEdit={canEdit} />
-      <BudgetSummary trip={trip} money={money} canEdit={canEdit} />
+      <BudgetSummary trip={trip} money={money} userId={userId} canEdit={canEdit} />
       <Destinations trip={trip} canEdit={canEdit} reload={result.reload} />
     </div>
   );
