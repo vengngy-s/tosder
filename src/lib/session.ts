@@ -46,6 +46,7 @@ function store(session: string | null) {
     if (session) localStorage.setItem(key, session);
     else localStorage.removeItem(key);
   } catch { /* Private browsing: the session lasts until the tab closes. */ }
+  if (!session) console.warn("could not keep: signed out", new Error().stack);
   if (!session && typeof caches !== "undefined") caches.delete(fileCache).catch(() => {});
 }
 

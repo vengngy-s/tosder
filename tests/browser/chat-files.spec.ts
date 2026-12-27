@@ -8,7 +8,7 @@ test("friends share photos and voice messages", async ({ page, browser }, info) 
   const quiet = async (on: Page) => {
     await on.route("**/upload.wikimedia.org/**", (route) => route.fulfill({ path: "public/icon-512.png" }));
     on.on("response", (response) => { if (response.status() >= 400) console.log(`[browser] ${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`); });
-    on.on("console", (entry) => { if (entry.text().includes("could not keep")) console.log(`[browser] ${entry.text()}`); });
+    on.on("console", (entry) => { if (entry.text().includes("could not keep")) console.log(`[browser] ${on === page ? "Bopha" : "Dara"} ${entry.text()}`); });
     on.on("pageerror", (error) => console.log(`[browser] ${error.message}`));
   };
   const signUp = async (on: Page, name: string, email: string) => {

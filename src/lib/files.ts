@@ -20,11 +20,11 @@ async function ask<T>(path: string, body: object): Promise<T> {
 
 const nameOf = (id: string, small: boolean) => (small ? `${id}-small` : id);
 /** Each device downloads a file once, which keeps Tosder inside Neon's free limit. Without a cache it still works. */
-const cache = async () => { try { return await caches.open(fileCache); } catch { return null; } };
+const cache = async () => { try { return await caches.open(fileCache); } catch (error) { console.warn("could not keep: open", String(error)); return null; } };
 const place = (name: string) => new URL(`/files/${name}`, location.origin).href;
 async function keep(name: string, blob: Blob) {
   // Plain bytes, because Safari doesn't keep a downloaded blob.
-  try { await (await cache())?.put(place(name), new Response(await blob.arrayBuffer(), { headers: { "content-type": blob.type } })); }
+  try { await (await cache())?.put(place(name), new Response(await blob.arrayBuffer(), { headers: { "content-type": blob.type } })); const c = await cache(); console.warn("could not keep? put", name.slice(-14), blob.size, blob.type, (await c?.keys())?.length, Boolean(await c?.match(place(name)))); }
   catch (error) { console.warn("This device could not keep a file.", error); }
 }
 
@@ -66,7 +66,8 @@ const loading = new Map<string, Promise<Blob>>();
 export function loadFile(id: string, small: boolean) {
   const name = nameOf(id, small);
   const start = async () => {
-    const kept = await (await cache())?.match(place(name)).catch(() => undefined);
+    const kept = await (await cache())?.match(place(name)).catch((error) => { console.warn("could not keep: match", String(error)); return undefined; });
+    console.warn("could not keep? look", name.slice(-14), Boolean(kept));
     if (kept) return kept.blob();
     const response = await fetch(await linkTo(id, small));
     if (!response.ok) throw new Error(`Download: ${response.status}`);
