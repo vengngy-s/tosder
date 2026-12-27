@@ -89,6 +89,17 @@ test("friends share photos and voice messages", async ({ page, browser }, info) 
   await friend.reload();
   await isShown(friend, "Photo from Bopha");
   await isShown(friend, "Photo from Bopha", 1);
+  console.log("[kept]", JSON.stringify(await friend.evaluate(async () => {
+    const out: Record<string, unknown> = { has: typeof caches, secure: isSecureContext };
+    try {
+      out.names = await caches.keys();
+      const store = await caches.open("tosder.files");
+      out.keys = (await store.keys()).map(({ url }) => url.slice(-14));
+      await store.put(`${location.origin}/files/probe`, new Response(new Blob(["x"], { type: "image/jpeg" })));
+      out.probe = await (await store.match(`${location.origin}/files/probe`))?.text();
+    } catch (error) { out.error = String(error); }
+    return out;
+  })));
   expect(asked).toBe(0);
 
   await friend.getByLabel("Add photos").setInputFiles({ name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a picture") });
