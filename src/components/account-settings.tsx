@@ -2,6 +2,7 @@
 import { changePassword, signOut } from "@/lib/session";
 import { Field, Form } from "./form";
 import { InstallApp } from "./install-app";
+import { NotificationChoices } from "./notification-choices";
 import { PageHeader } from "./page-parts";
 import { RequireUser } from "./session-provider";
 import { ThemeToggle } from "./theme-toggle";
@@ -19,6 +20,7 @@ export function AccountSettings() {
               <ThemeToggle />
               <InstallApp className="btn w-full gap-2 border border-line hover:bg-mist" />
             </section>
+            <NotificationChoices userId={user.user_id} />
             <section className="rounded-2xl border border-line bg-card p-6 sm:p-8">
               <h2 className="mb-5 text-xl font-bold">Change password</h2>
               <Form submit="Change password" action={async (values) => {

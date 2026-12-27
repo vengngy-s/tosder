@@ -61,6 +61,9 @@ the code is public. Every permission is therefore enforced inside the database.
   keeps one row for each person and trip, hides it when sharing ends, and erases it the next time anyone's chat looks (0013). Maps come from
   OpenFreeMap, which is free and needs no account, but has no guarantee; it sees which area a person looks at, not who shares. `npm run build`
   copies the map library's worker into `public/`.
+- **Notifications:** the database writes them (triggers in 0014), so a change counts whichever page or device made it. One person's plan
+  changes share a line until it is read or 3 hours old; an expense has one line, for the people who pay or share it. New messages and
+  invitations are counted where they live, not copied. They show inside Tosder only; alerts on a phone are not built.
 - **Currencies:** every amount keeps the currency it was typed in. Totals use the trip's main currency and the rates people enter
   for that trip. An amount without a rate is left out, and the page says so.
 - **Planned amounts:** a category's own amount replaces the estimates of its activities.

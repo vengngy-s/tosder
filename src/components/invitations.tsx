@@ -6,6 +6,7 @@ import { formatDates } from "@/lib/dates";
 import { UserError } from "@/lib/errors";
 import { answerInvitation, type InvitationCard, myInvitations } from "@/lib/people";
 import { confirmEmail, sendConfirmationCode } from "@/lib/session";
+import { useChats } from "./chats-provider";
 import { Field, Form } from "./form";
 import { TripCover } from "./trip-cover";
 
@@ -32,11 +33,13 @@ export function InvitedTrip({ card, children }: { card: InvitationCard; children
 
 export function AnswerButtons({ from, onDecline }: { from: Parameters<typeof answerInvitation>[0]; onDecline?: () => void }) {
   const router = useRouter();
+  const { reload } = useChats();
   const [state, setState] = useState<{ busy?: boolean; error?: string }>({});
   async function answer(accept: boolean) {
     setState({ busy: true });
     try {
       const trip = await answerInvitation(from, accept);
+      void reload(); // The number on the bell counts invitations.
       if (accept) router.push(`/trips/view?id=${trip}`);
       else onDecline?.();
     } catch (error) {
