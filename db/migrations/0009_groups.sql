@@ -4,6 +4,10 @@ alter table public.trip_invitations rename column token_hash to token;
 alter table public.trip_invitations alter column token set default replace(gen_random_uuid()::text, '-', '');
 grant select (token) on public.trip_invitations to authenticated;
 
+-- A visitor's pass has the ID "anonymous", which is nobody.
+create or replace function app.me() returns uuid language sql stable set search_path = '' as $$
+  select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', 'anonymous')::uuid $$;
+
 -- Error code TS400 means the message is written for the person using Tosder.
 create function app.say(message text) returns void language plpgsql set search_path = '' as $$ begin raise exception '%', message using errcode = 'TS400'; end $$;
 create function app.my_email(only_confirmed boolean) returns text language sql stable security definer set search_path = '' as $$

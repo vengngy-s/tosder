@@ -12,7 +12,7 @@ const trip = id(10), published = id(11), day = id(20), expense = id(30);
 /** Runs one statement exactly as the browser would: as that person, under the row rules. */
 async function as(person: Person, sql: string) {
   return db.transaction(async (tx) => {
-    await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(person === "visitor" ? { role: "anonymous" } : { role: "authenticated", sub: people[person] })]);
+    await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(person === "visitor" ? { role: "anonymous", sub: "anonymous" } : { role: "authenticated", sub: people[person] })]);
     await tx.exec(`set local role ${person === "visitor" ? "anonymous" : "authenticated"}`);
     const result = await tx.query<Record<string, unknown>>(sql);
     return result.rows.length ? result.rows : Array.from({ length: result.affectedRows ?? 0 }, (): Record<string, unknown> => ({}));
