@@ -45,3 +45,6 @@ next-env.d.ts
 /.site/
 /test-results/
 /playwright-report/
+
+# copied from the map library before each build
+/public/map-worker.js
