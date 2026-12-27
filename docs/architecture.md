@@ -57,6 +57,10 @@ the code is public. Every permission is therefore enforced inside the database.
   storage (bucket `chat`, private) with a form that `functions/files` signs. To open one, that function asks the database as the person
   (`open_files`, 0012), and signs a link for 10 minutes. Each device keeps what it opened. Tosder counts what it gives out and pauses files
   at 4 GB in 31 days, because Neon's free plan stops the whole project at 5 GB a month.
+- **Live location:** the browser sends its place while Tosder is on screen (`location-provider.tsx`), at most every 10 seconds. The database
+  keeps one row for each person and trip, hides it when sharing ends, and erases it the next time anyone's chat looks (0013). Maps come from
+  OpenFreeMap, which is free and needs no account, but has no guarantee; it sees which area a person looks at, not who shares. `npm run build`
+  copies the map library's worker into `public/`.
 - **Currencies:** every amount keeps the currency it was typed in. Totals use the trip's main currency and the rates people enter
   for that trip. An amount without a rate is left out, and the page says so.
 - **Planned amounts:** a category's own amount replaces the estimates of its activities.

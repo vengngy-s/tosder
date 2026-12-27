@@ -3,6 +3,7 @@ import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "@/lib/session";
 import { InstallApp } from "./install-app";
+import { SharingBar } from "./location-provider";
 import { Logo } from "./logo";
 import { BottomLinks, SideLinks, TopLinks } from "./nav-links";
 import { useSession } from "./session-provider";
@@ -42,6 +43,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Logo href={user ? "/dashboard" : "/"} />
           {signIn ? <Link href="/sign-in" className="btn btn-primary">Sign in</Link> : <TopLinks />}
         </header>
+        <SharingBar />
         <main id="content" className="mx-auto max-w-6xl px-4 pb-28 pt-8 sm:px-8 lg:px-12 lg:py-12">{children}</main>
       </div>
       <BottomLinks />

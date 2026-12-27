@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDown, ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, MapPin, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -12,6 +12,7 @@ import { useChats } from "./chats-provider";
 import { ConfirmButton } from "./confirm-button";
 import { Loading, LoadFailed } from "./load-states";
 import { RequireUser } from "./session-provider";
+import { SharingNow } from "./sharing-now";
 import { TripNotFound } from "./trip-not-found";
 import { useLoad } from "./use-load";
 import { useMessages } from "./use-messages";
@@ -35,13 +36,17 @@ function Room({ id, userId }: { id: string; userId: string }) {
   const here = people.filter((person) => person.here).length;
   return (
     <div className="-mb-28 -mt-8 flex min-h-[calc(100dvh-3.8rem)] flex-col lg:-my-12 lg:min-h-dvh">
-      <header className="sticky top-0 z-10 -mx-4 flex items-center gap-2 border-b border-line bg-paper px-2 py-2 sm:-mx-8 sm:px-6 lg:-mx-12 lg:px-10">
+      <header className="sticky top-0 z-10 -mx-4 border-b border-line bg-paper sm:-mx-8 lg:-mx-12">
+        <div className="flex items-center gap-2 px-2 py-2 sm:px-6 lg:px-10">
         <Link href="/messages" aria-label="All messages" className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-mist"><ArrowLeft size={22} aria-hidden /></Link>
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold"><span className="block truncate">{trip.title}</span></h1>
           <Link href={`/trips/people?id=${trip.id}`} className="text-sm text-muted hover:underline">{here === 1 ? "Only you, for now" : `${here} people`}</Link>
         </div>
+        <Link href={`/messages/map?id=${trip.id}`} aria-label="Where everyone is" className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-mist"><MapPin size={22} aria-hidden /></Link>
         <Link href={`/trips/view?id=${trip.id}`} className="btn btn-quiet shrink-0 border border-line">Open trip</Link>
+        </div>
+        <SharingNow tripId={trip.id} userId={userId} />
       </header>
       <Conversation tripId={trip.id} userId={userId} people={people} refreshPeople={result.reload} />
     </div>
