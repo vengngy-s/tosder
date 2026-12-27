@@ -56,6 +56,7 @@ test("friends share a trip", async ({ page, browser }, info) => {
   await page.reload();
   await expect(page.getByText("2 people in this trip.")).toBeVisible();
   await page.getByLabel("What Dara Friend can do").selectOption({ label: "Can only view" });
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("What Dara Friend can do")).toHaveValue("viewer");
   await friend.goto(shared);

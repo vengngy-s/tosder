@@ -59,11 +59,12 @@ function People({ id, userId }: { id: string; userId: string }) {
 }
 
 function Person({ trip, member, isYou, isOwner, reload }: { trip: Trip; member: Member; isYou: boolean; isOwner: boolean; reload: () => Promise<void> }) {
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState<"saving" | "saved" | "failed" | null>(null);
   async function change(role: Role) {
-    setFailed(false);
-    try { await changeRole(trip.id, member.user_id, role); } catch { setFailed(true); }
+    setState("saving");
+    const saved = await changeRole(trip.id, member.user_id, role).then(() => true, () => false);
     await reload();
+    setState(saved ? "saved" : "failed");
   }
   return (
     <li className="flex flex-wrap items-center gap-3 py-3">
@@ -71,13 +72,14 @@ function Person({ trip, member, isYou, isOwner, reload }: { trip: Trip; member: 
       <p className="min-w-0 flex-1 basis-36 break-words font-semibold">{member.name}{isYou && " (you)"}</p>
       {isOwner && member.role !== "owner" ? (
         <div className="flex gap-2">
-          <select aria-label={`What ${member.name} can do`} value={member.role} onChange={(event) => void change(event.target.value as Role)} className="h-11 rounded-lg border border-field bg-card px-3 text-base text-ink">{roleOptions}</select>
+          <select aria-label={`What ${member.name} can do`} value={member.role} disabled={state === "saving"} onChange={(event) => void change(event.target.value as Role)} className="h-11 rounded-lg border border-field bg-card px-3 text-base text-ink disabled:opacity-60">{roleOptions}</select>
           <ConfirmButton label={`Remove ${member.name}`} className="grid size-11 place-items-center rounded-lg border border-line hover:bg-mist" title={`Remove ${member.name}?`}
             text="They will no longer see this trip. Expenses they recorded stay in it. The join link will stop working too, so make a new one if you need it."
             confirm="Remove" action={async () => { await removeMember(trip.id, member.user_id); await reload(); }}><UserMinus size={19} aria-hidden /></ConfirmButton>
         </div>
       ) : <span className="text-muted">{roleLabel(member.role)}</span>}
-      {failed && <p role="alert" className="w-full text-danger">That didn&apos;t save. Check your connection and try again.</p>}
+      {(state === "saving" || state === "saved") && <p role="status" className="w-full text-sm text-muted">{state === "saving" ? "Saving…" : "Saved"}</p>}
+      {state === "failed" && <p role="alert" className="w-full text-danger">That didn&apos;t save. Check your connection and try again.</p>}
     </li>
   );
 }
