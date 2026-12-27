@@ -2,11 +2,11 @@ name: Test and publish
 on:
   pull_request:
   push:
-    branches: [main, develop]
+    branches: [main]
 permissions:
   contents: read
 jobs:
-  test:
+  checks:
     runs-on: ubuntu-latest
     env: { NEXT_PUBLIC_BASE_PATH: /tosder }
     steps:
@@ -17,19 +17,42 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: npx playwright install --with-deps chromium webkit
       - run: npm run build
-      - run: npm run test:browser
+
+  # Every change runs these once, before it joins develop. A release only repeats the quick checks.
+  browser:
+    if: github.event_name == 'pull_request' && github.head_ref != 'develop'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.66.1-noble # Has the browsers installed. Keep it at the version of @playwright/test.
+    strategy:
+      fail-fast: false
+      matrix: # The iPhone browser is slower, so its tests are split into more parts.
+        include:
+          - { device: desktop, part: 1/3 }
+          - { device: desktop, part: 2/3 }
+          - { device: desktop, part: 3/3 }
+          - { device: iphone, part: 1/4 }
+          - { device: iphone, part: 2/4 }
+          - { device: iphone, part: 3/4 }
+          - { device: iphone, part: 4/4 }
+    env: { NEXT_PUBLIC_BASE_PATH: /tosder }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:browser -- --project=${{ matrix.device }} --shard=${{ matrix.part }}
       - name: Page at the time of failure
         if: failure()
         run: find test-results -name error-context.md -exec cat {} + || true
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: screens, path: test-results, retention-days: 3 }
+        with: { name: "screens-${{ matrix.device }}-${{ strategy.job-index }}", path: test-results, retention-days: 3 }
 
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: test
+    needs: checks
     runs-on: ubuntu-latest
     permissions: { pages: write, id-token: write, contents: read }
     concurrency: { group: pages }
