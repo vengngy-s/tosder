@@ -26,11 +26,13 @@ describe("adding up a trip", () => {
   const place = (id: string, country_code: string) => ({ id, country_code }) as Trip["destinations"][number];
   const trip = { currency: "EUR", destinations: [place("krakow", "PL"), place("vienna", "AT")] };
   const item = (id: string, category: Item["category"], cost: number | null, currency: string | null, destination_id: string | null = null) => ({ id, category, estimated_cost: cost, estimated_currency: currency, destination_id }) as Item;
+  const more = { created_by: "me", split_method: "none" as const, parts: [] };
   const money: Money = {
+    people: [], settlements: [],
     categories: ["food", "transportation", "activities", "other"].map((slug) => ({ id: slug, slug, name: slug })),
     budgets: [{ category_id: null, amount: 600, currency: "EUR" }, { category_id: "food", amount: 150, currency: "EUR" }],
     items: [item("flight", "transportation", 44, "EUR", "krakow"), item("dinner", "restaurant", 20, "EUR"), item("castle", "attraction", 42.5, "PLN", "krakow"), item("walk", "outdoor", 0, "HUF"), item("park", "outdoor", null, null)],
-    expenses: [{ id: "1", description: "Flight", amount: 87, currency: "USD", paid_on: null, category_id: "transportation", item_id: "flight", version: 1, created_at: "" }, { id: "2", description: "Snack", amount: 3, currency: "EUR", paid_on: null, category_id: null, item_id: null, version: 1, created_at: "" }],
+    expenses: [{ id: "1", description: "Flight", amount: 87, currency: "USD", paid_on: null, category_id: "transportation", item_id: "flight", version: 1, created_at: "", ...more }, { id: "2", description: "Snack", amount: 3, currency: "EUR", paid_on: null, category_id: null, item_id: null, version: 1, created_at: "", ...more }],
     rates: [{ from_currency: "USD", to_currency: "EUR", rate: 0.84 }, { from_currency: "EUR", to_currency: "PLN", rate: 4.25 }],
   };
   const name = (code: string | null) => code && { PL: "Poland", AT: "Austria" }[code]!;
