@@ -270,6 +270,75 @@ describe("money", () => {
   });
 });
 
+describe("shared expenses", () => {
+  const shared = id(90), [dinner, taxi, late] = [id(91), id(92), id(93)];
+  const save = (expense: string, fields: object, version: number | null = null) => `select save_expense('${shared}', '${expense}', ${version ?? "null"}, '${JSON.stringify({ description: "Dinner", amount: 10, currency: "USD", ...fields })}')`;
+  const equal = (...who: (keyof typeof people)[]) => ({ split: { method: "equal", people: who.map((name) => people[name]) } });
+  const custom = (amounts: Partial<Record<keyof typeof people, number>>) => ({ split: { method: "custom", amounts: Object.fromEntries(Object.entries(amounts).map(([name, amount]) => [people[name as keyof typeof people], amount])) } });
+  const parts = async (expense: string) => Object.fromEntries((await as("viewer", `select user_id, paid_amount::float as paid, owed_amount::float as owed from expense_contributions where expense_id = '${expense}'`))
+    .map(({ user_id, paid, owed }) => [Object.entries(people).find(([, uid]) => uid === user_id)![0], [paid, owed]]));
+  const payBack = (from: keyof typeof people, to: keyof typeof people, amount: number, seen: number) => `select save_settlement('${shared}', '${people[from]}', '${people[to]}', ${amount}, 'USD', '2027-01-02', ${seen})`;
+  const payments = `select * from settlements where trip_id = '${shared}' and deleted_at is null`;
+
+  beforeAll(async () => {
+    await as("owner", `insert into trips (id, owner_id, title) values ('${shared}', '${people.owner}', 'Koh Rong')`);
+    await db.exec(`insert into trip_members values ('${shared}', '${people.editor}', 'editor'), ('${shared}', '${people.viewer}', 'viewer')`);
+  });
+  it("splits equally to the cent, whoever paid", async () => {
+    await as("editor", save(dinner, { paid_by: people.viewer, ...equal("owner", "editor", "viewer") }));
+    const result = await parts(dinner);
+    expect(Object.values(result).map(([, owed]) => owed).sort()).toEqual([3.33, 3.33, 3.34]);
+    expect([result.owner[0], result.editor[0], result.viewer[0]]).toEqual([0, 0, 10]);
+    expect(await as("viewer", `select split_method, created_by from expenses where id = '${dinner}'`)).toEqual([{ split_method: "equal", created_by: people.editor }]);
+  });
+  it("gives the odd cents to different people for different expenses", async () => {
+    const lucky = new Set<string>();
+    for (let n = 0; n < 12; n++) { await as("owner", save(id(900 + n), equal("owner", "editor", "viewer"))); lucky.add(Object.entries(await parts(id(900 + n))).find(([, [, owed]]) => owed === 3.34)![0]); }
+    expect(lucky.size).toBeGreaterThan(1);
+    await as("owner", save(late, { amount: 0.02, ...equal("owner", "editor", "viewer") }));
+    expect(Object.values(await parts(late)).map(([, owed]) => owed).sort()).toEqual([0, 0.01, 0.01]);
+  });
+  it("splits by amount, and refuses shares that don't add up", async () => {
+    await as("owner", save(taxi, custom({ owner: 0, editor: 7.5, viewer: 2.5 })));
+    expect(await parts(taxi)).toEqual({ owner: [10, 0], editor: [0, 7.5], viewer: [0, 2.5] });
+    for (const fields of [custom({ editor: 9.99 }), custom({}), equal(), custom({ owner: 11, editor: -1 })]) expect(await count("owner", save(id(94), fields)), JSON.stringify(fields)).toBe("refused");
+    await expect(as("owner", save(id(94), custom({ editor: 9.99 })))).rejects.toMatchObject({ code: "TS400" });
+  });
+  it("changes who paid and the split, but an old page can't undo a split", async () => {
+    await expect(as("owner", save(dinner, {}, 1))).rejects.toMatchObject({ code: "TS409" });
+    await as("owner", save(dinner, { amount: 9, paid_by: people.owner, ...equal("owner", "editor") }, 1));
+    expect(await parts(dinner)).toEqual({ owner: [9, 4.5], editor: [0, 4.5] });
+  });
+  it("only lets people in the trip pay or share, and only editors record it", async () => {
+    for (const fields of [{ paid_by: people.outsider }, equal("owner", "outsider"), custom({ outsider: 10 })]) await expect(as("owner", save(id(94), fields)), JSON.stringify(fields)).rejects.toMatchObject({ code: "TS400" });
+    for (const person of ["viewer", "outsider", "visitor"] as const) {
+      expect(await count(person, save(id(94), equal("owner")))).toBe("refused");
+      expect(await count(person, payBack("editor", "owner", 1, 0))).toBe("refused");
+    }
+    expect(await count("owner", `insert into settlements (trip_id, from_user, to_user, amount, currency, paid_on, created_by) values ('${shared}', '${people.editor}', '${people.owner}', 1, 'USD', now(), app.me())`)).toBe("refused");
+  });
+  it("records paying back once, and can take it back", async () => {
+    await as("editor", payBack("editor", "owner", 4.5, 0));
+    await expect(as("owner", payBack("editor", "owner", 4.5, 0))).rejects.toMatchObject({ code: "TS409" });
+    for (const sql of [payBack("editor", "editor", 1, 1), payBack("editor", "outsider", 1, 1), payBack("editor", "owner", 0, 1)]) expect(await count("owner", sql)).toBe("refused");
+    const [{ id: payment }] = await as("viewer", payments);
+    expect(await count("outsider", "select * from settlements")).toBe(0);
+    for (const person of ["viewer", "outsider"] as const) expect(await count(person, `select delete_settlement('${payment}')`)).toBe("refused");
+    await as("owner", `select delete_settlement('${payment}')`);
+    expect(await count("viewer", payments)).toBe(0);
+  });
+  it("keeps the names and shares of people who left", async () => {
+    await as("editor", `delete from trip_members where trip_id = '${shared}' and user_id = '${people.editor}'`);
+    expect(await as("viewer", `select name, role from trip_people('${shared}')`)).toEqual([{ name: "owner", role: "owner" }, { name: "viewer", role: "viewer" }, { name: "editor", role: null }]);
+    expect(await count("editor", `select * from trip_people('${shared}')`)).toBe(0);
+    expect(await count("outsider", `select * from trip_people('${shared}')`)).toBe(0);
+    await as("owner", save(dinner, { amount: 12, paid_by: people.owner, ...equal("owner", "editor") }, 2));
+    expect(await parts(dinner)).toEqual({ owner: [12, 6], editor: [0, 6] });
+    expect(await count("owner", save(id(94), equal("editor")))).toBe("refused");
+    await as("owner", payBack("editor", "owner", 6, 0));
+  });
+});
+
 describe("group trips", () => {
   const group = id(95);
   const confirm = (person: keyof typeof people, yes = true) => db.query(`update neon_auth."user" set "emailVerified" = $1 where id = $2`, [yes, people[person]]);

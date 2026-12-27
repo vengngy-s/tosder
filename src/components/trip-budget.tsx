@@ -14,6 +14,7 @@ import { Loading, LoadFailed } from "./load-states";
 import { PageHeader } from "./page-parts";
 import { Rates } from "./rates";
 import { RequireUser } from "./session-provider";
+import { SettleUp } from "./settle-up";
 import { TripNotFound } from "./trip-not-found";
 import { TripTabs } from "./trip-tabs";
 import { useLoad } from "./use-load";
@@ -54,8 +55,9 @@ function Budget({ id, userId }: { id: string; userId: string }) {
           </>
         )}
       </section>
+      <SettleUp trip={trip} money={money} userId={userId} canEdit={canEdit} reload={reload} />
       <Breakdown totals={totals} currency={trip.currency} hasCountries={trip.destinations.some(({ country_code }) => country_code)} />
-      <ExpenseList trip={trip} money={money} canEdit={canEdit} reload={reload} />
+      <ExpenseList trip={trip} money={money} userId={userId} canEdit={canEdit} reload={reload} />
       <Rates trip={trip} rates={money.rates} totals={totals} canEdit={canEdit} reload={reload} />
     </div>
   );

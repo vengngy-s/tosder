@@ -1,13 +1,14 @@
 import { daysBetween, today, tripStatus } from "./dates";
 import { UserError } from "./errors";
 import type { Category, Item } from "./itinerary";
+import type { Part, Person, Settlement } from "./split";
 import type { Trip } from "./trips";
 
 export type Rate = { from_currency: string; to_currency: string; rate: number };
 export type Budget = { category_id: string | null; amount: number; currency: string };
 export type ExpenseCategory = { id: string; slug: string; name: string };
-export type Expense = { id: string; description: string; amount: number; currency: string; paid_on: string | null; category_id: string | null; item_id: string | null; version: number; created_at: string };
-export type Money = { budgets: Budget[]; categories: ExpenseCategory[]; expenses: Expense[]; rates: Rate[]; items: Item[] };
+export type Expense = { id: string; description: string; amount: number; currency: string; paid_on: string | null; category_id: string | null; item_id: string | null; version: number; created_at: string; created_by: string; split_method: "none" | "equal" | "custom"; parts: Part[] };
+export type Money = { people: Person[]; settlements: Settlement[]; budgets: Budget[]; categories: ExpenseCategory[]; expenses: Expense[]; rates: Rate[]; items: Item[] };
 
 const common = ["USD", "EUR", "KHR", "THB", "VND", "GBP"];
 const names = new Intl.DisplayNames("en", { type: "currency" });
@@ -57,7 +58,7 @@ export function daysLeft({ start_date: start, end_date }: Pick<Trip, "start_date
 export type Line = { key: string; name: string; planned: number; paid: number; estimates: number };
 
 /** Adds everything up in the trip's main currency. A category's planned amount replaces its activities' estimates. */
-export function addUp(trip: Pick<Trip, "currency" | "destinations">, { budgets, categories, expenses, rates, items }: Money, countryName: (code: string | null) => string | null) {
+export function addUp(trip: Pick<Trip, "currency" | "destinations">, { budgets, categories, expenses, rates, items, settlements }: Money, countryName: (code: string | null) => string | null) {
   const convert = converter(trip.currency, rates);
   const missing = new Set<string>();
   const value = (amount: number, currency: string) => {
@@ -92,13 +93,14 @@ export function addUp(trip: Pick<Trip, "currency" | "destinations">, { budgets, 
     add(byCategory, category_id ?? other, "Other", "paid", value(amount, currency));
     add(byCountry, place, place, "paid", value(amount, currency));
   }
+  for (const { amount, currency } of settlements) value(amount, currency);
   const total = budgets.find(({ category_id }) => !category_id);
   const lines = [...byCategory.values()];
   const sum = (part: "planned" | "paid") => lines.reduce((result, line) => result + line[part], 0);
   return {
     limit: total ? value(total.amount, total.currency) : null, planned: sum("planned"), paid: sum("paid"), missing: [...missing].sort(),
     categories: lines, countries: [...byCountry.values()].sort((a, b) => Number(a.key === unlinked) - Number(b.key === unlinked) || a.name.localeCompare(b.name)),
-    foreign: [...new Set([...budgets, ...expenses].map(({ currency }) => currency).concat(items.flatMap((item) => (item.estimated_cost ? item.estimated_currency! : []))))].filter((code) => code !== trip.currency).sort(),
+    foreign: [...new Set([...budgets, ...expenses, ...settlements].map(({ currency }) => currency).concat(items.flatMap((item) => (item.estimated_cost ? item.estimated_currency! : []))))].filter((code) => code !== trip.currency).sort(),
   };
 }
 export type Totals = ReturnType<typeof addUp>;
