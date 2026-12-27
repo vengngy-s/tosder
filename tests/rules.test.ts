@@ -473,6 +473,56 @@ describe("photos and voice messages", () => {
   });
 });
 
+describe("live location", () => {
+  const here = id(160), alone = id(161);
+  const share = (minutes: number | null = 15, { trip = here, lat = 11.55, lng = 104.92, accuracy = 12.4 } = {}) => `select share_location('${trip}', ${lat}, ${lng}, ${accuracy}, ${minutes ?? "null"}) as ends`;
+  const seen = async (who: Person) => (await as(who, `select name, lat, accuracy from trip_locations('${here}')`)).map(({ name, lat, accuracy }) => `${name} ${lat} ${accuracy}`);
+  const kept = async () => (await db.query("select * from live_locations")).rows.length;
+
+  beforeAll(async () => {
+    await as("owner", `insert into trips (id, owner_id, title) values ('${here}', '${people.owner}', 'Siem Reap'), ('${alone}', '${people.owner}', 'Alone')`);
+    await db.exec(`insert into trip_members values ('${here}', '${people.viewer}', 'viewer')`);
+  });
+  it("starts only when asked, and then keeps only the latest place", async () => {
+    expect((await as("viewer", share(null)))[0].ends).toBeNull();
+    expect(await kept()).toBe(0);
+    expect((await as("viewer", share(60)))[0].ends).toBeInstanceOf(Date);
+    await as("viewer", share(null, { lat: 11.56 }));
+    expect(await seen("owner")).toEqual(["viewer 11.56 12"]);
+    expect(await kept()).toBe(1);
+  });
+  it("shows it only to people in the trip", async () => {
+    expect(await seen("outsider")).toEqual([]);
+    expect(await count("visitor", `select * from trip_locations('${here}')`)).toBe("refused");
+    for (const person of ["outsider", "visitor"] as const) expect(await count(person, share())).toBe("refused");
+    for (const person of ["owner", "viewer", "outsider"] as const) expect(await count(person, "select * from live_locations")).toBe("refused");
+  });
+  it("refuses impossible places and other lengths of time", async () => {
+    for (const sql of [share(15, { lat: 91 }), share(15, { lng: -181 }), share(0), share(10000), share(-15)]) expect(await count("owner", sql), sql).toBe("refused");
+  });
+  it("stops in one trip or everywhere, for yourself only", async () => {
+    await as("owner", share()); await as("owner", share(15, { trip: alone }));
+    await as("owner", `select stop_sharing('${here}')`);
+    expect(await seen("viewer")).toEqual(["viewer 11.56 12"]);
+    expect(await kept()).toBe(2);
+    await as("owner", "select stop_sharing()");
+    expect(await kept()).toBe(1);
+  });
+  it("ends by itself, and is then erased", async () => {
+    await db.exec("update live_locations set until = now() - interval '1 second'");
+    expect((await as("viewer", share(null)))[0].ends).toBeNull();
+    expect(await seen("owner")).toEqual([]);
+    expect(await kept()).toBe(0);
+  });
+  it("goes when the person leaves, even if someone else looks first", async () => {
+    await as("viewer", share(480));
+    await as("viewer", `delete from trip_members where trip_id = '${here}' and user_id = '${people.viewer}'`);
+    await as("outsider", `select * from trip_locations('${here}')`);
+    expect(await kept()).toBe(0);
+    expect(await count("viewer", share(null))).toBe("refused");
+  });
+});
+
 describe("group trips", () => {
   const group = id(95);
   const confirm = (person: keyof typeof people, yes = true) => db.query(`update neon_auth."user" set "emailVerified" = $1 where id = $2`, [yes, people[person]]);

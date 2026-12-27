@@ -126,7 +126,10 @@ export async function signIn(email: string, password: string) {
   await call("/sign-in/email", { email, password });
   announce();
 }
+/** Things to finish while the person is still signed in. */
+export const beforeSignOut = new Set<() => Promise<unknown>>();
 export async function signOut() {
+  await Promise.allSettled([...beforeSignOut].map((finish) => finish()));
   await call("/sign-out", {}).catch(() => null);
   store(null);
   announce();
