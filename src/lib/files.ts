@@ -23,7 +23,9 @@ const nameOf = (id: string, small: boolean) => (small ? `${id}-small` : id);
 const cache = async () => { try { return await caches.open(fileCache); } catch { return null; } };
 const place = (name: string) => new URL(`/files/${name}`, location.origin).href;
 async function keep(name: string, blob: Blob) {
-  try { await (await cache())?.put(place(name), new Response(blob, { headers: { "content-type": blob.type } })); } catch { /* No room on this device. */ }
+  // Plain bytes, because Safari doesn't keep a downloaded blob.
+  try { await (await cache())?.put(place(name), new Response(await blob.arrayBuffer(), { headers: { "content-type": blob.type } })); }
+  catch (error) { console.warn("This device could not keep a file.", error); }
 }
 
 type Form = { url: string; fields: Record<string, string> };
