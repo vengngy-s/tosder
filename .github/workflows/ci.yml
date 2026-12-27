@@ -19,7 +19,7 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run build
-      - run: npx playwright test explore.spec trips.spec
+      - run: npm run test:browser
       - name: Page at the time of failure
         if: failure()
         run: find test-results -name error-context.md -exec cat {} + || true
