@@ -16,7 +16,7 @@ test("friends share photos and voice messages", async ({ page, browser }, info) 
     await on.getByLabel("Password").fill(crypto.randomUUID());
     await button(on, "Create account").click();
   };
-  const isShown = (on: Page, name: string) => expect.poll(() => on.getByRole("img", { name }).first().evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  const isShown = (on: Page, name: string, which = 0) => expect.poll(() => on.getByRole("img", { name }).nth(which).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 
   await quiet(page);
   await page.goto("sign-up/");
@@ -83,10 +83,12 @@ test("friends share photos and voice messages", async ({ page, browser }, info) 
   await expect(viewer).toBeHidden();
 
   // Opened once, it stays on the device.
+  await isShown(friend, "Photo from Bopha", 1);
   let asked = 0;
   friend.on("request", (request) => { if (request.url().endsWith("/open")) asked++; });
   await friend.reload();
   await isShown(friend, "Photo from Bopha");
+  await isShown(friend, "Photo from Bopha", 1);
   expect(asked).toBe(0);
 
   await friend.getByLabel("Add photos").setInputFiles({ name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a picture") });

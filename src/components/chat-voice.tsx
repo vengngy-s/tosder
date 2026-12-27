@@ -1,6 +1,6 @@
 "use client";
 import { LoaderCircle, Pause, Play } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { minutes } from "@/lib/files";
 import { useFile } from "./use-file";
 
@@ -13,6 +13,8 @@ export function ChatVoice({ id, seconds, local, name }: { id: string; seconds: n
   const [on, setOn] = useState(false);
   const [at, setAt] = useState(0);
   const [broken, setBroken] = useState(false);
+  // Leaving the chat stops the sound.
+  useEffect(() => { const player = audio.current; return () => player?.pause(); }, [url]);
   async function toggle() {
     const player = audio.current!;
     if (!player.paused) return player.pause();
@@ -30,7 +32,7 @@ export function ChatVoice({ id, seconds, local, name }: { id: string; seconds: n
         <div aria-hidden className="relative h-1.5 overflow-hidden rounded-full"><span className="absolute inset-0 bg-current opacity-25" /><span className="absolute inset-y-0 left-0 bg-current" style={{ width: `${Math.min(100, (at / Math.max(seconds, 0.1)) * 100)}%` }} /></div>
         <p className="mt-1.5 text-sm tabular-nums">{broken ? "This device can't play it." : minutes(on || at ? at : seconds)}</p>
       </div>
-      {url && <audio ref={(node) => { audio.current = node; return () => { node?.pause(); audio.current = null; }; }} src={url} preload="metadata" onPlay={() => setOn(true)} onPause={() => setOn(false)} onTimeUpdate={(event) => setAt(event.currentTarget.currentTime)} onEnded={() => { setOn(false); setAt(0); }} />}
+      {url && <audio ref={audio} src={url} preload="metadata" onPlay={() => setOn(true)} onPause={() => setOn(false)} onTimeUpdate={(event) => setAt(event.currentTarget.currentTime)} onEnded={() => { setOn(false); setAt(0); }} />}
     </div>
   );
 }
