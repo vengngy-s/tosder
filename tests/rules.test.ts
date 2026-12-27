@@ -400,6 +400,79 @@ describe("group chat", () => {
   });
 });
 
+describe("photos and voice messages", () => {
+  const chat = id(140), other = id(141), [photo, voice, secret, unsent] = [id(151), id(152), id(153), id(154)];
+  const looks = { kind: "photo", type: "image/jpeg", size: 300000, small_size: 30000, width: 1600, height: 1200 };
+  const sound = { kind: "voice", type: "audio/webm", size: 60000, seconds: 12.4 };
+  const add = (file: string, fields: object = looks, trip = chat) => `select new_file('${trip}', '${file}', '${JSON.stringify(fields)}')`;
+  const send = (who: keyof typeof people, file: string, { trip = chat, body = "" } = {}) => `insert into messages (id, trip_id, sender_id, body, file_id) values ('${file}', '${trip}', '${people[who]}', '${body}', '${file}')`;
+  const open = (files: string[], small = true) => `select * from open_files(array[${files.map((file) => `'${file}'`)}]::uuid[], ${small})`;
+  const opened = async () => Number((await db.query<{ n: string }>("select coalesce(sum(bytes), 0) as n from app.traffic")).rows[0].n);
+
+  beforeAll(async () => {
+    await as("owner", `insert into trips (id, owner_id, title) values ('${chat}', '${people.owner}', 'Kep')`);
+    await as("outsider", `insert into trips (id, owner_id, title) values ('${other}', '${people.outsider}', 'Other')`);
+    await db.exec(`insert into trip_members values ('${chat}', '${people.viewer}', 'viewer')`);
+  });
+  it("lets everyone in the trip send one, and nobody else", async () => {
+    await as("viewer", add(photo)); await as("viewer", add(photo));
+    await as("viewer", send("viewer", photo));
+    await as("owner", add(voice, sound)); await as("owner", send("owner", voice));
+    for (const person of ["outsider", "visitor"] as const) expect(await count(person, add(id(159)))).toBe("refused");
+    expect((await as("owner", "select * from my_chats()")).find(({ trip_id }) => trip_id === chat)).toMatchObject({ last_body: "Voice message", unread: 1 });
+  });
+  it("refuses other types, sizes and shapes", async () => {
+    for (const change of [{ type: "image/svg+xml" }, { size: 4000001 }, { small_size: null }, { width: 0 }, { kind: "video" }, { seconds: 3 }]) expect(await count("owner", add(id(159), { ...looks, ...change })), JSON.stringify(change)).toBe("refused");
+    for (const change of [{ type: "text/html" }, { seconds: 200 }, { seconds: null }, { width: 5 }]) expect(await count("owner", add(id(159), { ...sound, ...change })), JSON.stringify(change)).toBe("refused");
+    expect(await count("owner", `insert into chat_files (id, trip_id, uploaded_by, kind, type, size, seconds) values ('${id(159)}', '${chat}', '${people.owner}', 'voice', 'audio/webm', 1, 1)`)).toBe("refused");
+  });
+  it("sends only your own file, in its own trip, once", async () => {
+    await as("outsider", add(secret, looks, other));
+    expect(await count("outsider", send("outsider", secret, { trip: chat }))).toBe("refused");
+    expect(await count("owner", send("owner", secret))).toBe("refused");
+    await as("viewer", add(unsent));
+    expect(await count("owner", send("owner", unsent))).toBe("refused");
+    expect(await count("viewer", send("viewer", unsent, { body: "With text" }))).toBe("refused");
+    expect(await count("viewer", `insert into messages (trip_id, sender_id, body, file_id) values ('${chat}', '${people.viewer}', '', '${photo}')`)).toBe("refused");
+    expect(await count("viewer", `insert into messages (trip_id, sender_id, body) values ('${chat}', '${people.viewer}', '')`)).toBe("refused");
+  });
+  it("opens files only for people in the trip, and counts what it gives out", async () => {
+    const before = await opened();
+    expect((await as("owner", open([photo, voice, secret, unsent]))).length).toBe(2);
+    expect(await opened()).toBe(before + 30000 + 60000);
+    await as("viewer", open([photo], false));
+    expect(await opened()).toBe(before + 30000 + 60000 + 300000);
+    expect(await count("outsider", open([photo, voice]))).toBe(0);
+    expect(await count("outsider", `select * from chat_files where id = '${photo}'`)).toBe(0);
+    expect(await count("visitor", open([photo]))).toBe("refused");
+    expect(await count("owner", "select * from app.traffic")).toBe("refused");
+  });
+  it("pauses before Neon's monthly limit stops everything", async () => {
+    await db.exec("insert into app.traffic values (current_date - 20, 3999900000), (current_date - 40, 9000000000)");
+    await expect(as("viewer", open([photo], false))).rejects.toMatchObject({ code: "TS400" });
+    await db.exec("delete from app.traffic where day < current_date");
+    expect(await count("viewer", open([photo], false))).toBe(1);
+  });
+  it("limits how much one person sends a day, and how much is kept", async () => {
+    await db.exec(`insert into chat_files (id, trip_id, uploaded_by, kind, type, size, seconds) select gen_random_uuid(), '${chat}', '${people.owner}', 'voice', 'audio/webm', 1000, 1 from generate_series(1, 200)`);
+    await expect(as("owner", add(id(159)))).rejects.toMatchObject({ code: "TS400", message: expect.stringContaining("tomorrow") });
+    await db.exec(`update chat_files set created_at = now() - interval '2 days', size = 4000000 where size = 1000`);
+    await as("owner", add(id(158)));
+  });
+  it("closes a deleted message's file at once, and clears away what nobody can open", async () => {
+    await as("viewer", `select delete_message('${photo}')`);
+    expect(await count("owner", open([photo]))).toBe(0);
+    const unused = (await db.query<{ id: string }>("select id from chat_files where size = 4000000")).rows.length;
+    expect(unused).toBe(200);
+    const all = (rows: Record<string, unknown>[]) => rows.map(({ unused_files }) => unused_files);
+    expect(all(await as("outsider", "select unused_files()")).length).toBe(100);
+    expect(await count("visitor", "select unused_files()")).toBe("refused");
+    await as("owner", `select forget_files(array['${photo}', '${voice}', '${unsent}']::uuid[])`);
+    expect((await db.query<{ id: string }>(`select id from chat_files where id in ('${photo}', '${voice}', '${unsent}') order by id`)).rows.map((row) => row.id)).toEqual([voice, unsent]);
+    expect(await as("viewer", `select body, file_id from messages where id = '${photo}'`)).toEqual([{ body: "", file_id: null }]);
+  });
+});
+
 describe("group trips", () => {
   const group = id(95);
   const confirm = (person: keyof typeof people, yes = true) => db.query(`update neon_auth."user" set "emailVerified" = $1 where id = $2`, [yes, people[person]]);

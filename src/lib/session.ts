@@ -2,6 +2,8 @@ import { config } from "./config";
 import { UserError } from "./errors";
 
 const key = "tosder.session";
+/** Photos and voice messages opened on this device (src/lib/files.ts). They go when the person signs out. */
+export const fileCache = "tosder.files";
 type Reply = { data: Record<string, unknown> | null; session?: string; jwt?: string };
 type Claims = { sub: string; email: string; exp: number };
 
@@ -44,6 +46,7 @@ function store(session: string | null) {
     if (session) localStorage.setItem(key, session);
     else localStorage.removeItem(key);
   } catch { /* Private browsing: the session lasts until the tab closes. */ }
+  if (!session && typeof caches !== "undefined") caches.delete(fileCache).catch(() => {});
 }
 
 /** Called when someone signs in or out, in this tab or another. */

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chatWait, deleteMessage, loadChanges, loadMessages, markRead, mergeMessages, type Message, sendMessage } from "@/lib/chat";
 import { UserError } from "@/lib/errors";
+import { clearFile, type Draft, uploadFile } from "@/lib/files";
 import { usePolling } from "./use-polling";
 
 type State = { status: "loading" | "failed" | "ready"; list: Message[]; more: boolean; offline: boolean; error?: string };
@@ -51,6 +52,7 @@ export function useMessages(tripId: string, userId: string, onRead: () => Promis
   const deliver = useCallback(async (message: Message) => {
     apply(mergeMessages(list.current, [{ ...message, state: "sending" }]), { error: undefined });
     try {
+      if (message.draft) await uploadFile(tripId, message.id, message.draft);
       await sendMessage(tripId, message);
       await running.current;
       if (alive.current) await refresh();
@@ -58,9 +60,26 @@ export function useMessages(tripId: string, userId: string, onRead: () => Promis
       apply(mergeMessages(list.current, [{ ...message, state: "failed" }]), { error: error instanceof UserError ? error.message : undefined });
     }
   }, [tripId, apply, refresh]);
-  const send = (body: string) => { const now = new Date().toISOString(); return deliver({ id: crypto.randomUUID(), sender_id: userId, body, created_at: now, changed_at: now, deleted_at: null }); };
+  /** Each photo or voice message is a message of its own, before the text. They all show at once, and are sent in order. */
+  async function send(body: string, drafts: Draft[] = []) {
+    const now = Date.now();
+    const parts = [...drafts.map((draft) => ({ body: "", draft })), ...(body ? [{ body, draft: undefined }] : [])];
+    const added = parts.map(({ body: words, draft }, index): Message => {
+      const [id, moment] = [crypto.randomUUID(), new Date(now + index).toISOString()];
+      const file = draft ? { id, kind: draft.kind, width: draft.width ?? null, height: draft.height ?? null, seconds: draft.seconds ?? null } : null;
+      return { id, sender_id: userId, body: words, created_at: moment, changed_at: moment, deleted_at: null, file, draft, state: "sending" };
+    });
+    apply(mergeMessages(list.current, added));
+    for (const message of added) await deliver(message);
+  }
   const discard = (id: string) => apply(list.current.filter((message) => message.id !== id), { error: undefined });
-  const remove = async (id: string) => { await deleteMessage(id); await running.current; await refresh(); };
+  const remove = async ({ id, file }: Message) => {
+    await deleteMessage(id);
+    // Already closed to everyone. Clearing it away can fail without harm: the next time does it.
+    if (file) clearFile(id).catch((error) => console.warn("Clearing files failed.", error));
+    await running.current;
+    await refresh();
+  };
   const older = async () => {
     const { list: earlier, more } = await loadMessages(tripId, list.current[0]?.created_at);
     apply(mergeMessages(list.current, earlier), { more });

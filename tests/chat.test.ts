@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { arrange, chatWait, dayLabel, findLinks, mergeMessages, type Message, shortTime } from "@/lib/chat";
 
 const at = (time: string) => new Date(`2027-01-05T${time}`).toISOString();
-const message = (id: string, time: string, more: Partial<Message> = {}): Message => ({ id, sender_id: "ana", body: id, created_at: at(time), changed_at: at(time), deleted_at: null, ...more });
+const message = (id: string, time: string, more: Partial<Message> = {}): Message => ({ id, sender_id: "ana", body: id, created_at: at(time), changed_at: at(time), deleted_at: null, file: null, ...more });
 const ids = (list: Message[]) => list.map(({ id }) => id).join("");
 
 describe("putting messages together", () => {
