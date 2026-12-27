@@ -1,14 +1,15 @@
 import { today } from "./dates";
 import { db } from "./db";
 import { UserError } from "./errors";
+import type { ChatFile, Draft } from "./files";
 
-/** `state` is set only while this device is still sending the message. */
-export type Message = { id: string; sender_id: string; body: string; created_at: string; changed_at: string; deleted_at: string | null; state?: "sending" | "failed" };
+/** `state`, and `draft` for a file, are set only while this device is still sending the message. */
+export type Message = { id: string; sender_id: string; body: string; created_at: string; changed_at: string; deleted_at: string | null; file: ChatFile | null; state?: "sending" | "failed"; draft?: Draft };
 export type ChatPerson = { user_id: string; name: string; here: boolean };
 export type Chat = { trip_id: string; unread: number; last_at: string | null; last_body: string | null; last_deleted: boolean | null; last_sender: string | null; last_name: string | null };
 
 const pageSize = 50;
-const columns = "id,sender_id,body,created_at,changed_at,deleted_at";
+const columns = "id,sender_id,body,created_at,changed_at,deleted_at,file:chat_files(id,kind,width,height,seconds)";
 const messages = (tripId: string) => db.from("messages").select(columns).eq("trip_id", tripId);
 const rows = <T>({ data, error }: { data: unknown; error: unknown }) => { if (error) throw error; return data as T[]; };
 
@@ -30,8 +31,8 @@ export async function loadChanges(tripId: string, list: Message[]) {
 }
 
 /** Sending the same message again after a lost reply doesn't send it twice. */
-export async function sendMessage(tripId: string, { id, sender_id, body }: Message) {
-  const { error } = await db.from("messages").insert({ id, trip_id: tripId, sender_id, body });
+export async function sendMessage(tripId: string, { id, sender_id, body, file }: Message) {
+  const { error } = await db.from("messages").insert({ id, trip_id: tripId, sender_id, body, ...(file && { file_id: file.id }) });
   if (error?.code === "42501") throw new UserError("You are no longer in this trip.");
   if (error && error.code !== "23505") throw error;
 }

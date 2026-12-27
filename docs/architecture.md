@@ -8,6 +8,7 @@ the code is public. Every permission is therefore enforced inside the database.
 | `src/` | The website |
 | `db/migrations/` | Tables (0001) and rules (0002) |
 | `functions/auth/` | Sign-in relay, deployed to Neon as the function `auth` |
+| `functions/files/` | Links to photos and voice messages, deployed to Neon as the function `files` |
 | `tests/rules.test.ts` | Tests the real rules on an in-memory Postgres |
 | `tests/browser/` | Tests the built site in desktop Chrome and iPhone Safari's engine |
 
@@ -52,6 +53,10 @@ the code is public. Every permission is therefore enforced inside the database.
 - **Chat:** an open chat asks for changes every 3 seconds, slower when nobody touches the page, and not at all when it's out of view
   (`src/lib/chat.ts`). Elsewhere the unread count refreshes every minute. Neon Realtime would be instant, but in its beta it can't use row
   rules, and turning it on changes the whole Neon project for good. Deleting a message wipes its text.
+- **Photos and voice:** the browser makes photos smaller, which also removes where they were taken, then sends them straight to Neon's file
+  storage (bucket `chat`, private) with a form that `functions/files` signs. To open one, that function asks the database as the person
+  (`open_files`, 0012), and signs a link for 10 minutes. Each device keeps what it opened. Tosder counts what it gives out and pauses files
+  at 4 GB in 31 days, because Neon's free plan stops the whole project at 5 GB a month.
 - **Currencies:** every amount keeps the currency it was typed in. Totals use the trip's main currency and the rates people enter
   for that trip. An amount without a rate is left out, and the page says so.
 - **Planned amounts:** a category's own amount replaces the estimates of its activities.
