@@ -42,7 +42,6 @@ next-env.d.ts
 
 
 # playwright
-/.site/
 /test-results/
 /playwright-report/
 
