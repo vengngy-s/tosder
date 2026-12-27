@@ -48,8 +48,11 @@ test("friends find each other on a map, for as long as they choose", async ({ pa
   const ask = friend.getByRole("dialog", { name: "Share my location" });
   await ask.getByLabel("15 minutes").check();
   await ask.getByRole("button", { name: "Start sharing" }).click();
-  await expect(ask.getByRole("alert")).toContainText("Allow location for this site");
+  await expect(ask.getByRole("alert")).toContainText("then open this page again");
   await context.grantPermissions(["geolocation"]);
+  await friend.reload();
+  await button(friend, "Share my location").click();
+  await ask.getByLabel("15 minutes").check();
   await ask.getByRole("button", { name: "Start sharing" }).click();
   await expect(ask).toBeHidden();
   await expect(friend.getByText("Sharing your location until")).toBeVisible();

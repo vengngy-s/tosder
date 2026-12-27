@@ -23,7 +23,7 @@ export async function stopSharing(trip?: string) {
 }
 
 export const toSpot = ({ coords }: GeolocationPosition): Spot => ({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy });
-export const refused = "Tosder can't see where you are. Allow location for this site in your browser's settings, and turn on location on your phone.";
+export const refused = "Tosder can't see where you are. Turn on location on your phone, allow it for this site in your browser's settings, then open this page again.";
 export function currentSpot() {
   return new Promise<Spot>((resolve, reject) => {
     if (!("geolocation" in navigator)) return reject(new UserError("This browser can't share a location."));
