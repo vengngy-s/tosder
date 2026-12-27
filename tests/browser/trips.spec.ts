@@ -73,7 +73,7 @@ test("a trip from start to finish", async ({ page, browser }, info) => {
   await page.getByRole("radio", { name: /^Public/ }).check();
   await button("Save changes").click();
   await title(`Coast ${mark}`);
-  await expect(page.getByText("Public")).toBeVisible();
+  await expect(page.getByText("Public, without the plan")).toBeVisible();
   await stranger.reload();
   await expect(stranger.getByText(`Coast ${mark}`)).toBeVisible();
   await stranger.goto(address);

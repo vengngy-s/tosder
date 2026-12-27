@@ -34,16 +34,16 @@ test("a public trip is found, opened and copied, and its private parts stay priv
   await page.getByLabel("Place").fill(`Kep ${mark}`);
   await button(page, "Add destination").click();
   await expect(page.getByRole("heading", { level: 3, name: `Kep ${mark}` })).toBeVisible();
-  await page.getByRole("link", { name: "Itinerary" }).first().click();
-  await page.getByRole("button", { name: /^Add (an )?activity/ }).first().click();
+  await page.getByRole("link", { name: "Daily plan", exact: true }).click();
+  await page.getByRole("button", { name: /^Add activity on/ }).first().click();
   await page.getByLabel("Activity", { exact: true }).fill("Crab market");
   await page.getByLabel("Notes").fill("Secret note");
   await page.getByLabel("Estimated cost").fill("12.34");
-  await page.getByRole("button", { name: /^(Add|Save) activity$/ }).last().click();
+  await button(page, "Add activity").click();
   await expect(page.getByText("Crab market").first()).toBeVisible();
 
   // Public without the plan first: that is what a trip shows unless its owner says otherwise.
-  await page.getByRole("link", { name: "Overview" }).first().click();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
   await page.getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: /daily plan/ })).toHaveCount(0);
   await page.getByRole("radio", { name: /^Public/ }).check();
@@ -89,7 +89,7 @@ test("a public trip is found, opened and copied, and its private parts stay priv
   await title(visitor, `Coast ${mark}`);
   await expect(visitor.getByText("Private")).toBeVisible();
   await expect(visitor.getByRole("heading", { level: 3, name: `Kep ${mark}` })).toBeVisible();
-  await visitor.getByRole("link", { name: "Itinerary" }).first().click();
+  await visitor.getByRole("link", { name: "Daily plan", exact: true }).click();
   await expect(visitor.getByText("Crab market").first()).toBeVisible();
 
   // The original counts the copy, takes a report, and closes when it is private again.
