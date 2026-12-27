@@ -65,3 +65,17 @@ export const keepInvitation = (secret: string | null) => {
   try { if (secret) sessionStorage.setItem(key, secret); else sessionStorage.removeItem(key); } catch { /* They can open the link again. */ }
 };
 export const keptInvitation = () => { try { return sessionStorage.getItem(key); } catch { return null; } };
+
+const pageKey = "tosder.page";
+/** Remembers a public trip in the same way, so the person comes back to it. */
+export const keepPublicTrip = (id: string | null) => {
+  try { if (id) sessionStorage.setItem(pageKey, id); else sessionStorage.removeItem(pageKey); } catch { /* They can find it in Explore. */ }
+};
+/** Where to go after signing in. */
+export function pageAfterSignIn() {
+  const invitation = keptInvitation();
+  if (invitation) return `/join#${invitation}`;
+  let trip: string | null = null;
+  try { trip = sessionStorage.getItem(pageKey); } catch { /* Nothing was remembered. */ }
+  return trip ? `/explore/trip?id=${encodeURIComponent(trip)}` : "/dashboard";
+}

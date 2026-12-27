@@ -644,6 +644,91 @@ describe("notifications", () => {
   });
 });
 
+describe("public trips", () => {
+  const [shown, hidden, own] = [id(300), id(301), id(302)], [d1, d3] = [id(303), id(304)], [museum, hotel, bus] = [id(305), id(306), id(307)], town = id(308);
+  const open = async (who: Person, trip: string) => (await as(who, `select open_public_trip('${trip}') as trip`))[0].trip as Record<string, unknown> | null;
+  const explore = async (who: Person, args = "") => (await as(who, `select explore_trips(${args}) as trip`)).map(({ trip }) => (trip as { title: string }).title).filter((title) => title.startsWith("P-"));
+
+  beforeAll(async () => {
+    await as("editor", `insert into trips (id, owner_id, title, description, country_code, start_date, end_date, visibility, show_plan) values ('${shown}', '${people.editor}', 'P-Hue and Hoi An', 'Slow and green', 'VN', '2027-03-01', '2027-03-04', 'public', true), ('${hidden}', '${people.editor}', 'P-Dalat', null, 'VN', '2027-04-01', '2027-04-02', 'public', false), ('${own}', '${people.editor}', 'P-Private', null, 'VN', null, null, 'private', true)`);
+    for (const [trip, place] of [[shown, town], [hidden, id(309)]]) await as("editor", `insert into destinations (id, trip_id, name, country_code, address) values ('${place}', '${trip}', 'Lang Co', 'VN', '12 Secret Street')`);
+    await as("editor", `insert into itineraries (id, trip_id, day) values ('${d1}', '${shown}', '2027-03-01'), ('${d3}', '${shown}', '2027-03-03')`);
+    await as("editor", `insert into itinerary_items (id, trip_id, itinerary_id, destination_id, category, title, description, notes, location, start_time, estimated_cost, estimated_currency, booked) values
+      ('${museum}', '${shown}', '${d1}', '${town}', 'attraction', 'Citadel', 'Go early', 'Ask for cousin Linh', 'Le Loi', '08:00', 9.5, 'USD', true), ('${hotel}', '${shown}', '${d3}', null, 'accommodation', 'Riverside', 'Room 204', null, '5 River Road', '14:00', null, null, null),
+      ('${bus}', '${shown}', '${d3}', null, 'transportation', 'To the beach', null, null, null, '09:00', null, null, null)`);
+    await as("editor", `insert into transportation (item_id, mode, from_place, to_place, service_number, booking_reference) values ('${bus}', 'bus', 'Hue', 'Lang Co', 'SV-77', 'BOOKING-1')`);
+    await as("editor", `insert into activities (item_id, booking_reference, phone) values ('${museum}', 'BOOKING-2', '+84 1234')`);
+    await db.exec(`insert into trip_members values ('${shown}', '${people.viewer}', 'viewer')`);
+    await as("editor", `select save_expense('${shown}', '${id(310)}', null, '{"description":"Secret dinner","amount":77,"currency":"USD"}')`);
+  });
+  it("shows strangers the plan only when the owner chose to", async () => {
+    for (const who of ["visitor", "outsider"] as const) {
+      const trip = (await open(who, shown))!;
+      expect(Object.keys(trip).sort()).toEqual(["copies", "country_code", "description", "destinations", "end_date", "id", "items", "show_plan", "start_date", "title", "traveller", "traveller_id"]);
+      expect(trip.items).toMatchObject([{ day: 1, title: "Citadel", place: "Lang Co", location: "Le Loi", description: "Go early" }, { day: 3 }, { day: 3 }]);
+      expect(trip.items).toContainEqual(expect.objectContaining({ title: "To the beach", mode: "bus", from_place: "Hue", to_place: "Lang Co" }));
+      expect(await open(who, hidden)).toMatchObject({ title: "P-Dalat", items: [], destinations: [] });
+      expect(await open(who, own)).toBeNull();
+    }
+  });
+  it("never gives away notes, money, bookings, people or the address where they slept", async () => {
+    const all = JSON.stringify([await open("visitor", shown), await as("visitor", "select explore_trips()"), await as("visitor", `select open_traveller('${people.editor}')`)]);
+    for (const secret of ["Linh", "9.5", "booked", "BOOKING", "SV-77", "1234", "Secret", "77", "Room 204", "River Road", "viewer", people.viewer, "P-Private"]) expect(all, secret).not.toContain(secret);
+  });
+  it("finds trips by words and country, but not by places that are hidden", async () => {
+    expect((await explore("visitor")).sort()).toEqual(["P-Dalat", "P-Hue and Hoi An"]);
+    expect(await explore("visitor", "'hoi an'")).toEqual(["P-Hue and Hoi An"]);
+    expect(await explore("visitor", "'lang co'")).toEqual(["P-Hue and Hoi An"]);
+    expect(await explore("visitor", "'100%'")).toEqual([]);
+    expect((await explore("visitor", "null, 'VN'")).length).toBe(2);
+    expect(await explore("visitor", "null, 'JP'")).toEqual([]);
+    expect(await as("visitor", "select * from explore_countries()")).toContainEqual({ country_code: "VN", trips: 2 });
+  });
+  it("copies the public part into a private trip, on other dates", async () => {
+    const copy = id(320);
+    await as("outsider", `select copy_trip('${shown}', '${copy}', '2028-01-10')`);
+    await as("outsider", `select copy_trip('${shown}', '${copy}', '2028-01-10')`);
+    const [trip] = await as("outsider", `select title, visibility, show_plan, start_date::text as s, end_date::text as e, description from trips where id = '${copy}'`);
+    expect(trip).toEqual({ title: "P-Hue and Hoi An", visibility: "private", show_plan: false, s: "2028-01-10", e: "2028-01-13", description: 'Based on "P-Hue and Hoi An" by editor.' });
+    const items = await as("outsider", `select i.title, y.day::text as day, i.notes, i.location, i.estimated_cost, i.booked, d.name, d.trip_id from itinerary_items i join itineraries y on y.id = i.itinerary_id left join destinations d on d.id = i.destination_id where i.trip_id = '${copy}' order by i.title`);
+    expect(items).toEqual([{ title: "Citadel", day: "2028-01-10", notes: null, location: "Le Loi", estimated_cost: null, booked: null, name: "Lang Co", trip_id: copy }, { title: "Riverside", day: "2028-01-12", notes: null, location: null, estimated_cost: null, booked: null, name: null, trip_id: null }, { title: "To the beach", day: "2028-01-12", notes: null, location: null, estimated_cost: null, booked: null, name: null, trip_id: null }]);
+    expect(await as("outsider", `select t.mode, t.to_place, t.service_number, t.booking_reference from transportation t join itinerary_items i on i.id = t.item_id where i.trip_id = '${copy}'`)).toEqual([{ mode: "bus", to_place: "Lang Co", service_number: null, booking_reference: null }]);
+    expect((await open("visitor", shown))!.copies).toBe(1);
+    expect(await explore("visitor", "null, null, true")).toEqual(["P-Hue and Hoi An", "P-Dalat"]);
+    await as("outsider", `select copy_trip('${hidden}', '${id(321)}', '2028-02-01')`);
+    expect(await count("outsider", `select * from destinations where trip_id = '${id(321)}'`)).toBe(0);
+  });
+  it("copies only public trips, and only for signed-in people", async () => {
+    await expect(as("outsider", `select copy_trip('${own}', '${id(322)}', '2028-01-01')`)).rejects.toMatchObject({ code: "TS400" });
+    await expect(as("outsider", `select copy_trip('${shown}', '${id(322)}', null)`)).rejects.toMatchObject({ code: "TS400" });
+    expect(await count("visitor", `select copy_trip('${shown}', '${id(322)}', '2028-01-01')`)).toBe("refused");
+    expect(await count("outsider", `select copy_trip('${shown}', '${trip}', '2028-01-01')`)).toBe("refused");
+  });
+  it("lets only the owner decide about the plan", async () => {
+    await db.exec(`update trip_members set role = 'editor' where trip_id = '${shown}'`);
+    expect(await count("viewer", `update trips set show_plan = false where id = '${shown}'`)).toBe("refused");
+    expect(await count("editor", `update trips set show_plan = false where id = '${shown}'`)).toBe(1);
+    expect(await open("visitor", shown)).toMatchObject({ items: [], destinations: [] });
+  });
+  it("has a page for a traveller only while they have a public trip", async () => {
+    const page = async (person: string) => (await as("visitor", `select open_traveller('${person}') as page`))[0]?.page ?? null;
+    expect(await page(people.editor)).toMatchObject({ name: "editor", trips: expect.arrayContaining([expect.objectContaining({ title: "P-Dalat" })]) });
+    expect(await page(people.viewer)).toBeNull();
+    await as("editor", `update trips set visibility = 'private' where owner_id = '${people.editor}'`);
+    expect(await page(people.editor)).toBeNull();
+    expect(await open("visitor", shown)).toBeNull();
+    expect(await explore("visitor")).toEqual([]);
+  });
+  it("takes reports from signed-in people, and shows them to nobody", async () => {
+    await as("editor", `update trips set visibility = 'public' where id = '${shown}'`);
+    await as("outsider", `select report_trip('${shown}', 'spam', ' ')`);
+    await as("outsider", `select report_trip('${shown}', 'private', 'My address')`);
+    expect((await db.query(`select reason, note from trip_reports where trip_id = '${shown}'`)).rows).toEqual([{ reason: "private", note: "My address" }]);
+    for (const sql of [`select report_trip('${own}', 'spam', null)`, `select report_trip('${shown}', 'boring', null)`, "select * from trip_reports", "select * from trip_copies"]) expect(await count("outsider", sql), sql).toBe("refused");
+    expect(await count("visitor", `select report_trip('${shown}', 'spam', null)`)).toBe("refused");
+  });
+});
+
 describe("group trips", () => {
   const group = id(95);
   const confirm = (person: keyof typeof people, yes = true) => db.query(`update neon_auth."user" set "emailVerified" = $1 where id = $2`, [yes, people[person]]);
