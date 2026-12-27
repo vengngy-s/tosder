@@ -21,4 +21,5 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test`.
 ## Publishing
 
 Work on `feature/*` branches and merge into `develop`, then `main`, by pull request.
-Every push is tested. A push to `main` also publishes the site.
+A pull request into `develop` runs every test, on a computer and an iPhone browser. A release from `develop` to `main` repeats only the quick checks,
+and then publishes the site.

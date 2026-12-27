@@ -2,11 +2,11 @@ name: Test and publish
 on:
   pull_request:
   push:
-    branches: [main, develop]
+    branches: [main]
 permissions:
   contents: read
 jobs:
-  test:
+  checks:
     runs-on: ubuntu-latest
     env: { NEXT_PUBLIC_BASE_PATH: /tosder }
     steps:
@@ -17,19 +17,39 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: npx playwright install --with-deps chromium webkit
       - run: npm run build
-      - run: npm run test:browser
+
+  # Every change runs these once, before it joins develop. A release only repeats the quick checks.
+  browser:
+    if: github.event_name == 'pull_request' && github.head_ref != 'develop'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: desktop, engine: chromium, part: 1 }
+          - { device: desktop, engine: chromium, part: 2 }
+          - { device: iphone, engine: webkit, part: 1 }
+          - { device: iphone, engine: webkit, part: 2 }
+    env: { NEXT_PUBLIC_BASE_PATH: /tosder }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npm run build
+      - run: npm run test:browser -- --project=${{ matrix.device }} --shard=${{ matrix.part }}/2
       - name: Page at the time of failure
         if: failure()
         run: find test-results -name error-context.md -exec cat {} + || true
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: screens, path: test-results, retention-days: 3 }
+        with: { name: "screens-${{ matrix.device }}-${{ matrix.part }}", path: test-results, retention-days: 3 }
 
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: test
+    needs: checks
     runs-on: ubuntu-latest
     permissions: { pages: write, id-token: write, contents: read }
     concurrency: { group: pages }
