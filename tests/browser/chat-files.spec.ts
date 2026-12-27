@@ -86,7 +86,12 @@ test("friends share photos and voice messages", async ({ page, browser }, info) 
   await isShown(friend, "Photo from Bopha", 1);
   let asked = 0;
   friend.on("request", (request) => { if (request.url().endsWith("/open")) asked++; });
-  await friend.reload();
+  // The test version of Safari runs in private mode, which empties its storage on a reload.
+  if (info.project.name === "desktop") await friend.reload();
+  else {
+    await friend.getByRole("link", { name: "All messages" }).click();
+    await friend.getByRole("link", { name: "Photo test" }).click();
+  }
   await isShown(friend, "Photo from Bopha");
   await isShown(friend, "Photo from Bopha", 1);
   expect(asked).toBe(0);
