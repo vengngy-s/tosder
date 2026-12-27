@@ -1,9 +1,12 @@
 "use client";
 import { Luggage } from "lucide-react";
+import Link from "next/link";
 import { type Status, tripStatus } from "@/lib/dates";
+import { listNotifications, type Notification } from "@/lib/notifications";
 import { listTrips, type Trip } from "@/lib/trips";
 import { Invitations, loadInvitations } from "./invitations";
 import { Loading, LoadFailed } from "./load-states";
+import { NotificationRow } from "./notification-row";
 import { EmptyState, PageHeader } from "./page-parts";
 import { RequireUser } from "./session-provider";
 import { PhotoCreditsLink } from "./photo-credits-link";
@@ -24,13 +27,15 @@ export function Dashboard() {
   );
 }
 
-const loadAll = async () => { const [trips, invitations] = await Promise.all([listTrips(), loadInvitations()]); return { trips, invitations }; };
+// Trips still show when the news can't load.
+const loadNews = () => listNotifications(undefined, 3).then(({ list }) => list, (error): Notification[] => { console.warn("Recent updates didn't load.", error); return []; });
+const loadAll = async () => { const [trips, invitations, news] = await Promise.all([listTrips(), loadInvitations(), loadNews()]); return { trips, invitations, news }; };
 
 function Overview({ userId, email }: { userId: string; email: string }) {
   const result = useLoad(loadAll, userId);
   if (result.status === "loading") return <Loading />;
   if (result.status === "failed") return <LoadFailed what="Your trips" retry={() => void result.reload()} />;
-  const { trips } = result.data;
+  const { trips, news } = result.data;
   const invitations = <Invitations list={result.data.invitations} email={email} reload={result.reload} />;
   if (!trips.length) {
     return <>{invitations}<EmptyState icon={Luggage} title="Your road starts at kilometre 0" action={<NewTripLink />}>Create your first trip and it will appear here, with a count of the days until you leave.</EmptyState></>;
@@ -56,6 +61,12 @@ function Overview({ userId, email }: { userId: string; email: string }) {
       <ul className="flex flex-wrap gap-x-10 gap-y-3 border-y border-line py-4">
         {totals.map(([number, label]) => <li key={label}><strong className="font-display text-2xl">{number}</strong> <span className="text-muted">{label}</span></li>)}
       </ul>
+      {news.length > 0 && (
+        <section>
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4"><h2 className="text-2xl font-bold">Recent updates</h2><Link href="/notifications" className="font-semibold text-link underline">See all</Link></div>
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">{news.map((note) => <NotificationRow key={note.id} note={note} isNew={note.unread} short />)}</ul>
+        </section>
+      )}
       {groups.map((group) => (
         <section key={group.title}>
           <h2 className="mb-4 text-2xl font-bold">{group.title}</h2>

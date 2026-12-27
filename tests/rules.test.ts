@@ -11,6 +11,8 @@ const trip = id(10), published = id(11), day = id(20), expense = id(30);
 
 /** Runs one statement exactly as the browser would: as that person, under the row rules. */
 async function as(person: Person, sql: string) {
+  // This database counts whole milliseconds, so two steps could otherwise share one.
+  await new Promise((resolve) => setTimeout(resolve, 2));
   return db.transaction(async (tx) => {
     await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(person === "visitor" ? { role: "anonymous", sub: "anonymous" } : { role: "authenticated", sub: people[person] })]);
     await tx.exec(`set local role ${person === "visitor" ? "anonymous" : "authenticated"}`);
@@ -520,6 +522,125 @@ describe("live location", () => {
     await as("outsider", `select * from trip_locations('${here}')`);
     expect(await kept()).toBe(0);
     expect(await count("viewer", share(null))).toBe("refused");
+  });
+});
+
+describe("notifications", () => {
+  const news = id(180), day = id(181), [walk, boat] = [id(182), id(183)], [hotel, taxi] = [id(184), id(185)];
+  const list = async (who: Person) => (await as(who, "select type, data, title, actor, unread, open from my_notifications()")).filter(({ title }) => ["Ratanakiri", "Banlung"].includes(String(title)));
+  const said = async (who: Person) => (await list(who)).map(({ type, data, actor }) => { const { change, name } = data as Record<string, string>; return [actor, type, change, name].filter(Boolean).join(" "); });
+  const clear = () => db.exec("delete from notifications");
+  const spend = (expense: string, fields: object, version: number | null = null) => `select save_expense('${news}', '${expense}', ${version ?? "null"}, '${JSON.stringify({ description: "Hotel", amount: 60, currency: "USD", ...fields })}')`;
+  const equal = (...who: (keyof typeof people)[]) => ({ split: { method: "equal", people: who.map((name) => people[name]) } });
+
+  beforeAll(async () => {
+    await as("owner", `insert into trips (id, owner_id, title) values ('${news}', '${people.owner}', 'Ratanakiri')`);
+    await as("owner", `insert into itineraries (id, trip_id, day) values ('${day}', '${news}', '2027-02-01')`);
+    await clear();
+  });
+  it("tells everyone when someone joins, and nobody about themselves", async () => {
+    for (const who of ["editor", "viewer"] as const) {
+      await as("owner", `select invite_by_email('${news}', '${who}@example.com', '${who}')`);
+      const [{ token }] = (await db.query<{ token: string }>(`select token from trip_invitations where trip_id = '${news}' and email = '${who}@example.com'`)).rows;
+      expect((await as(who, "select notification_count() as n"))[0].n).toBe(1);
+      await as(who, `select answer_invitation(null, '${token}', true)`);
+    }
+    expect(await said("owner")).toEqual(["viewer joined", "editor joined"]);
+    expect(await said("editor")).toEqual(["viewer joined"]);
+    expect(await said("viewer")).toEqual([]);
+    expect((await as("owner", "select notification_count() as n"))[0].n).toBe(2);
+    await clear();
+  });
+  it("puts one person's plan changes together until they are read", async () => {
+    const item = (item: string, title: string) => `insert into itinerary_items (id, trip_id, itinerary_id, title) values ('${item}', '${news}', '${day}', '${title}')`;
+    await as("editor", item(walk, "Waterfall"));
+    await as("editor", `update itinerary_items set title = 'Cha Ong Waterfall' where id = '${walk}'`);
+    await as("editor", `update itinerary_items set position = 9 where id = '${walk}'`);
+    expect(await said("owner")).toEqual(["editor plan added Cha Ong Waterfall"]);
+    await as("editor", item(boat, "Lake"));
+    const [{ data }] = await list("owner");
+    expect(data).toMatchObject({ name: "Lake", items: [walk, boat] });
+    expect((await list("owner")).length).toBe(1);
+    await as("owner", "select read_notifications(clock_timestamp())");
+    await as("editor", `update itinerary_items set deleted_at = now() where id = '${boat}'`);
+    expect(await said("owner")).toEqual(["editor plan removed Lake", "editor plan added Lake"]);
+    expect((await list("owner")).map(({ unread }) => unread)).toEqual([true, false]);
+    expect(await said("editor")).toEqual([]);
+    await clear();
+  });
+  it("tells only the people who share an expense, with their share", async () => {
+    await as("editor", spend(hotel, { paid_by: people.owner, ...equal("owner", "editor") }));
+    expect(await said("viewer")).toEqual([]);
+    expect((await list("owner"))[0].data).toMatchObject({ change: "added", name: "Hotel", amount: 60, currency: "USD", share: 30, paid: true });
+    await as("editor", spend(hotel, { amount: 80, ...equal("owner", "editor", "viewer") }, 1));
+    expect((await list("owner")).map(({ data }) => (data as { change: string; amount: number }))).toMatchObject([{ change: "added", amount: 80 }]);
+    await as("owner", "select read_notifications(clock_timestamp())");
+    await as("editor", spend(hotel, { amount: 90, ...equal("owner", "editor", "viewer") }, 2));
+    expect(await said("owner")).toEqual(["editor expense changed Hotel", "editor expense added Hotel"]);
+    await as("editor", spend(taxi, { description: "Taxi", ...equal("owner") }));
+    await as("editor", `select delete_expense('${taxi}', 1)`);
+    expect(await said("owner")).toEqual(["editor expense changed Hotel", "editor expense added Hotel"]);
+    await as("editor", `select delete_expense('${hotel}', 3)`);
+    expect(await said("owner")).toEqual(["editor expense deleted Hotel", "editor expense added Hotel"]);
+    await clear();
+  });
+  it("tells both people about money paid back, unless they recorded it", async () => {
+    await as("editor", `select save_settlement('${news}', '${people.viewer}', '${people.owner}', 12.5, 'USD', '2027-02-02', 0)`);
+    expect((await list("viewer"))[0].data).toMatchObject({ change: "added", amount: 12.5, you_paid: true, other: "owner" });
+    expect((await list("owner"))[0].data).toMatchObject({ you_paid: false, other: "viewer" });
+    expect(await said("editor")).toEqual([]);
+    const [{ id: payment }] = await as("owner", `select id from settlements where trip_id = '${news}'`);
+    await as("owner", `select delete_settlement('${payment}')`);
+    expect((await said("viewer"))[0]).toBe("owner payment deleted");
+    expect((await list("owner")).length).toBe(1);
+    await clear();
+  });
+  it("tells about a new name, new dates and going public, but not small edits", async () => {
+    await as("owner", `update trips set description = 'Red earth', currency = 'KHR' where id = '${news}'`);
+    expect(await said("editor")).toEqual([]);
+    await as("editor", `update trips set title = 'Banlung', start_date = '2027-02-01', end_date = '2027-02-04' where id = '${news}'`);
+    expect((await said("owner")).sort()).toEqual(["editor dates", "editor renamed"]);
+    await as("owner", `update trips set visibility = 'public' where id = '${news}'`);
+    expect((await said("viewer"))[0]).toBe("owner public");
+    await clear();
+  });
+  it("respects what a person turned off, except about their own access", async () => {
+    await as("viewer", `update user_preferences set notify_trip_changes = false, notify_expenses = false where user_id = '${people.viewer}'`);
+    await as("editor", `update itinerary_items set notes = 'Bring water' where id = '${walk}'`);
+    await as("editor", spend(id(186), equal("viewer")));
+    expect(await said("viewer")).toEqual([]);
+    await as("owner", `update trip_members set role = 'editor' where trip_id = '${news}' and user_id = '${people.viewer}'`);
+    expect((await list("viewer"))[0]).toMatchObject({ type: "role", data: { role: "editor" }, open: true });
+    await as("viewer", `update user_preferences set notify_trip_changes = true, notify_expenses = true where user_id = '${people.viewer}'`);
+    await clear();
+  });
+  it("shows people only their own, and lets nobody write them", async () => {
+    await as("owner", `update itinerary_items set notes = 'Bring a hat' where id = '${walk}'`);
+    expect(await count("outsider", "select * from notifications")).toBe(0);
+    expect(await count("outsider", "select * from my_notifications()")).toBe(0);
+    expect(await count("visitor", "select * from my_notifications()")).toBe("refused");
+    for (const sql of [`insert into notifications (user_id, trip_id, type) values ('${people.owner}', '${news}', 'joined')`, `select app.notify('${people.owner}', '${news}', 'joined', '{}')`]) expect(await count("editor", sql)).toBe("refused");
+    await as("outsider", "select read_notifications(clock_timestamp())");
+    expect((await list("editor"))[0].unread).toBe(true);
+  });
+  it("forgets a trip's news for someone who left, and tells who was removed", async () => {
+    await as("viewer", `delete from trip_members where trip_id = '${news}' and user_id = '${people.viewer}'`);
+    expect(await said("viewer")).toEqual([]);
+    expect(await said("owner")).toEqual(["viewer left"]);
+    await as("owner", `delete from trip_members where trip_id = '${news}' and user_id = '${people.editor}'`);
+    expect(await list("editor")).toMatchObject([{ type: "removed", title: "Banlung", actor: "owner", open: false }]);
+    await as("owner", `update trips set title = 'Secret name' where id = '${news}'`);
+    expect(await list("editor")).toMatchObject([{ title: "Banlung" }]);
+    await clear();
+  });
+  it("tells about a deleted trip, and lets go after 90 days", async () => {
+    await db.exec(`insert into trip_members values ('${news}', '${people.editor}', 'editor')`);
+    await as("owner", `update trips set title = 'Banlung' where id = '${news}'`);
+    await as("owner", `update trips set deleted_at = now() where id = '${news}'`);
+    expect((await list("editor"))[0]).toMatchObject({ type: "deleted", title: "Banlung", open: false });
+    await db.exec("update notifications set created_at = now() - interval '91 days'");
+    await as("editor", "select read_notifications(now())");
+    expect(await list("editor")).toEqual([]);
   });
 });
 

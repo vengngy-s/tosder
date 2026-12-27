@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { UnreadBadge, UnreadText } from "./chats-provider";
+import { isCounted, UnreadBadge, UnreadText } from "./chats-provider";
 import { navigation } from "./navigation";
 
 const isActive = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
@@ -15,7 +15,7 @@ export function SideLinks() {
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined}
             className={`flex min-h-10 items-center gap-3 rounded-lg px-3 font-semibold transition-colors ${active ? "bg-white text-navy" : "text-white hover:bg-white/15"}`}>
-            <Icon size={20} strokeWidth={1.9} aria-hidden />{label}{href === "/messages" && <><UnreadText /><UnreadBadge className="ml-auto" /></>}
+            <Icon size={20} strokeWidth={1.9} aria-hidden />{label}{isCounted(href) && <><UnreadText link={href} /><UnreadBadge link={href} className="ml-auto" /></>}
           </Link>
         );
       })}
@@ -34,8 +34,8 @@ export function BottomLinks() {
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined}
             className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${active ? "text-link" : "text-muted"}`}>
-            <span className={`relative rounded-full px-3.5 py-0.5 ${active ? "bg-cap text-night" : ""}`}><Icon size={21} strokeWidth={1.9} aria-hidden />{href === "/messages" && <UnreadBadge className="absolute -top-1.5 left-7" />}</span>
-            <span>{short}{href === "/messages" && <UnreadText />}</span>
+            <span className={`relative rounded-full px-3.5 py-0.5 ${active ? "bg-cap text-night" : ""}`}><Icon size={21} strokeWidth={1.9} aria-hidden />{isCounted(href) && <UnreadBadge link={href} className="absolute -top-1.5 left-7" />}</span>
+            <span>{short}{isCounted(href) && <UnreadText link={href} />}</span>
           </Link>
         );
       })}
@@ -48,9 +48,10 @@ export function TopLinks() {
   return (
     <nav aria-label="Account" className="flex">
       {navigation.filter((item) => !item.bottom).map(({ href, label, icon: Icon }) => (
-        <Link key={href} href={href} aria-label={label} aria-current={isActive(path, href) ? "page" : undefined}
-          className={`grid size-11 place-items-center rounded-lg ${isActive(path, href) ? "bg-cap text-night" : ""}`}>
-          <Icon size={21} strokeWidth={1.9} aria-hidden />
+        <Link key={href} href={href} aria-current={isActive(path, href) ? "page" : undefined}
+          className={`relative grid size-11 place-items-center rounded-lg ${isActive(path, href) ? "bg-cap text-night" : ""}`}>
+          <Icon size={21} strokeWidth={1.9} aria-hidden /><span className="sr-only">{label}{isCounted(href) && <UnreadText link={href} />}</span>
+          {isCounted(href) && <UnreadBadge link={href} className="absolute right-0 top-0" />}
         </Link>
       ))}
     </nav>
