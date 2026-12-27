@@ -23,29 +23,31 @@ jobs:
   browser:
     if: github.event_name == 'pull_request' && github.head_ref != 'develop'
     runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.66.1-noble # Has the browsers installed. Keep it at the version of @playwright/test.
     strategy:
       fail-fast: false
-      matrix:
+      matrix: # The iPhone browser is slower, so its tests are split into more parts.
         include:
-          - { device: desktop, engine: chromium, part: 1 }
-          - { device: desktop, engine: chromium, part: 2 }
-          - { device: iphone, engine: webkit, part: 1 }
-          - { device: iphone, engine: webkit, part: 2 }
+          - { device: desktop, part: 1/2 }
+          - { device: desktop, part: 2/2 }
+          - { device: iphone, part: 1/4 }
+          - { device: iphone, part: 2/4 }
+          - { device: iphone, part: 3/4 }
+          - { device: iphone, part: 4/4 }
     env: { NEXT_PUBLIC_BASE_PATH: /tosder }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: npm run build
-      - run: npm run test:browser -- --project=${{ matrix.device }} --shard=${{ matrix.part }}/2
+      - run: npm run test:browser -- --project=${{ matrix.device }} --shard=${{ matrix.part }}
       - name: Page at the time of failure
         if: failure()
         run: find test-results -name error-context.md -exec cat {} + || true
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: "screens-${{ matrix.device }}-${{ matrix.part }}", path: test-results, retention-days: 3 }
+        with: { name: "screens-${{ matrix.device }}-${{ strategy.job-index }}", path: test-results, retention-days: 3 }
 
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
