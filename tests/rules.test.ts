@@ -38,7 +38,7 @@ beforeAll(async () => {
   await db.exec(`
     insert into trip_members values ('${trip}', '${people.editor}', 'editor'), ('${trip}', '${people.viewer}', 'viewer');
     insert into itineraries (id, trip_id, day) values ('${day}', '${trip}', '2027-01-01');
-    insert into trip_invitations (trip_id, invited_by, kind, token_hash, expires_at) values ('${trip}', '${people.owner}', 'link', 'secret-hash', now());
+    insert into trip_invitations (trip_id, invited_by, kind, token, expires_at) values ('${trip}', '${people.owner}', 'link', 'old-link', now());
     begin; insert into expenses (id, trip_id, description, amount, paid_on, created_by) values ('${expense}', '${trip}', 'Boat', 30.01, '2027-01-01', '${people.owner}');
     insert into expense_contributions values ('${expense}', '${people.owner}', 30.01, 15.01), ('${expense}', '${people.editor}', 0, 15); commit;`);
 });
@@ -99,7 +99,9 @@ describe("trip permissions", () => {
       `insert into trip_members (trip_id, user_id) values ('${published}', app.me())`,
       `update itineraries set trip_id = '${published}' where id = '${day}'`,
       `insert into messages (trip_id, sender_id, body) values ('${trip}', '${people.owner}', 'Pretend')`,
-      `select token_hash from trip_invitations`,
+      `insert into trip_invitations (trip_id, invited_by, kind, expires_at) values ('${trip}', app.me(), 'link', now())`,
+      `select app.my_email(false)`,
+      `select app.invitation_card(i) from trip_invitations i`,
       `delete from trips where id = '${trip}'`,
       `update expenses set amount = 1`,
       `select * from neon_auth."user"`,
@@ -265,6 +267,98 @@ describe("money", () => {
     expect(await count("owner", item({ estimated_cost: 5 }, 2))).toBe("refused");
     await as("editor", `select delete_expense('${spare}', 1)`);
     expect(await count("viewer", `select * from expenses where id = '${spare}' and deleted_at is null`)).toBe(0);
+  });
+});
+
+describe("group trips", () => {
+  const group = id(95);
+  const confirm = (person: keyof typeof people, yes = true) => db.query(`update neon_auth."user" set "emailVerified" = $1 where id = $2`, [yes, people[person]]);
+  const members = async () => (await as("owner", `select user_id, role from trip_members where trip_id = '${group}' order by user_id`)).map((row) => `${Object.keys(people)[Object.values(people).indexOf(String(row.user_id))]} ${row.role}`);
+  const secret = async (kind: string) => String((await as("owner", `select token from trip_invitations where trip_id = '${group}' and kind = '${kind}' and status = 'pending'`))[0]?.token);
+  const see = async (person: Person, code: string) => (await as(person, `select see_invitation('${code}') as card`))[0].card as Record<string, unknown>;
+  const mine = async (person: Person) => (await as(person, "select my_invitations() as list"))[0].list as { waiting: number; invitations: { id: string; title: string }[] };
+  const answer = (person: Person, code: string, accept = true) => as(person, `select answer_invitation(null, '${code}', ${accept})`);
+  const invite = (person: Person, address: string, role = "editor") => as(person, `select invite_by_email('${group}', '${address}', '${role}')`);
+  beforeAll(async () => { await as("owner", `insert into trips (id, owner_id, title, country_code) values ('${group}', app.me(), 'Laos', 'LA')`); });
+
+  it("lets only the owner invite, and explains addresses that can't be invited", async () => {
+    for (const person of ["editor", "outsider", "visitor"] as const) await expect(invite(person, "a@example.com")).rejects.toThrow();
+    await expect(invite("owner", "not an address")).rejects.toMatchObject({ code: "TS400" });
+    await expect(invite("owner", " Owner@Example.com ")).rejects.toThrow("your own email");
+  });
+  it("keeps an emailed invitation for its own address", async () => {
+    await invite("owner", " Editor@Example.com ");
+    const old = await secret("email");
+    await invite("owner", "editor@example.com");
+    const code = await secret("email");
+    expect(await see("editor", old)).toEqual({ state: "closed" });
+    expect(await see("visitor", code)).toMatchObject({ state: "open", title: "Laos", inviter: "owner", email: "e•••@example.com" });
+    expect(await see("outsider", code)).toMatchObject({ state: "other_email" });
+    await expect(answer("outsider", code)).rejects.toThrow("another email address");
+    await expect(answer("visitor", code)).rejects.toThrow();
+    await answer("editor", code);
+    expect(await members()).toEqual(["editor editor"]);
+    expect(await see("editor", code)).toMatchObject({ state: "joined", trip_id: group });
+    expect(await see("outsider", code)).toEqual({ state: "closed" });
+    await expect(invite("owner", "editor@example.com")).rejects.toThrow("already in this trip");
+  });
+  it("shows an invitation inside Tosder only once the address is confirmed", async () => {
+    await invite("owner", "viewer@example.com", "viewer");
+    expect(await mine("viewer")).toEqual({ waiting: 1, invitations: [] });
+    expect(await mine("outsider")).toEqual({ waiting: 0, invitations: [] });
+    const [{ id: invitation }] = await as("owner", `select id from trip_invitations where trip_id = '${group}' and status = 'pending'`);
+    await expect(as("viewer", `select answer_invitation('${invitation}', null, true)`)).rejects.toThrow("no longer works");
+    await confirm("viewer");
+    expect((await mine("viewer")).invitations).toMatchObject([{ id: invitation, title: "Laos" }]);
+    await as("viewer", `select answer_invitation('${invitation}', null, false)`);
+    expect(await mine("viewer")).toEqual({ waiting: 0, invitations: [] });
+    expect(await members()).toEqual(["editor editor"]);
+    await confirm("viewer", false);
+  });
+  it("opens a join link only when the trip isn't private, with one link at a time", async () => {
+    const make = (person: Person, role: string) => as(person, `select make_join_link('${group}', '${role}')`);
+    await expect(make("owner", "viewer")).rejects.toThrow("Invite Only");
+    await as("owner", `update trips set visibility = 'invite_only' where id = '${group}'`);
+    await expect(make("editor", "viewer")).rejects.toThrow();
+    await make("owner", "editor");
+    const old = await secret("link");
+    await make("owner", "viewer");
+    const code = await secret("link");
+    await expect(answer("viewer", old)).rejects.toThrow("no longer works");
+    await answer("viewer", code);
+    await answer("outsider", code);
+    await answer("owner", code);
+    expect(await members()).toEqual(["editor editor", "viewer viewer", "outsider viewer"]);
+    await as("owner", `update trips set visibility = 'private' where id = '${group}'`);
+    expect(await secret("link")).toBe("undefined");
+  });
+  it("doesn't let a removed person use the join link again, but keeps it when someone leaves", async () => {
+    await as("owner", `update trips set visibility = 'invite_only' where id = '${group}'`);
+    await as("owner", `select make_join_link('${group}', 'viewer')`);
+    const code = await secret("link");
+    await as("viewer", `delete from trip_members where trip_id = '${group}' and user_id = app.me()`);
+    expect(await secret("link")).toBe(code);
+    expect(await count("viewer", `delete from trip_members where trip_id = '${group}'`)).toBe(0);
+    await as("owner", `delete from trip_members where trip_id = '${group}' and user_id = '${people.outsider}'`);
+    await expect(answer("outsider", code)).rejects.toThrow("no longer works");
+    expect(await members()).toEqual(["editor editor"]);
+  });
+  it("lets the owner cancel, and closes everything when time runs out or the trip is deleted", async () => {
+    await invite("owner", "outsider@example.com");
+    const code = await secret("email");
+    const cancel = `select cancel_invitation(id) from trip_invitations where token = '${code}'`;
+    await as("editor", cancel);
+    await db.exec(`update trip_invitations set expires_at = now() where token = '${code}'`);
+    expect(await see("outsider", code)).toEqual({ state: "closed" });
+    await db.exec(`update trip_invitations set expires_at = now() + interval '1 day' where token = '${code}'`);
+    expect(await see("outsider", code)).toMatchObject({ state: "open" });
+    await as("owner", cancel);
+    expect(await see("outsider", code)).toEqual({ state: "closed" });
+    await invite("owner", "outsider@example.com");
+    const last = await secret("email");
+    await as("owner", `update trips set deleted_at = now() where id = '${group}'`);
+    expect(await see("outsider", last)).toEqual({ state: "closed" });
+    await expect(answer("outsider", last)).rejects.toThrow("no longer works");
   });
 });
 

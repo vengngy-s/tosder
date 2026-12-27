@@ -2,6 +2,7 @@
 import { Luggage } from "lucide-react";
 import { type Status, tripStatus } from "@/lib/dates";
 import { listTrips, type Trip } from "@/lib/trips";
+import { Invitations, loadInvitations } from "./invitations";
 import { Loading, LoadFailed } from "./load-states";
 import { EmptyState, PageHeader } from "./page-parts";
 import { RequireUser } from "./session-provider";
@@ -16,20 +17,23 @@ export function Dashboard() {
       {(user) => (
         <>
           <PageHeader title={`Hello, ${user.display_name.split(" ")[0]}`} action={<NewTripLink />}>Where are you off to next?</PageHeader>
-          <Overview userId={user.user_id} />
+          <Overview userId={user.user_id} email={user.email} />
         </>
       )}
     </RequireUser>
   );
 }
 
-function Overview({ userId }: { userId: string }) {
-  const result = useLoad(listTrips, userId);
+const loadAll = async () => { const [trips, invitations] = await Promise.all([listTrips(), loadInvitations()]); return { trips, invitations }; };
+
+function Overview({ userId, email }: { userId: string; email: string }) {
+  const result = useLoad(loadAll, userId);
   if (result.status === "loading") return <Loading />;
   if (result.status === "failed") return <LoadFailed what="Your trips" retry={() => void result.reload()} />;
-  const trips = result.data;
+  const { trips } = result.data;
+  const invitations = <Invitations list={result.data.invitations} email={email} reload={result.reload} />;
   if (!trips.length) {
-    return <EmptyState icon={Luggage} title="Your road starts at kilometre 0" action={<NewTripLink />}>Create your first trip and it will appear here, with a count of the days until you leave.</EmptyState>;
+    return <>{invitations}<EmptyState icon={Luggage} title="Your road starts at kilometre 0" action={<NewTripLink />}>Create your first trip and it will appear here, with a count of the days until you leave.</EmptyState></>;
   }
 
   const withStatus = (status: Status) => trips.filter((trip) => tripStatus(trip.start_date, trip.end_date) === status);
@@ -48,6 +52,7 @@ function Overview({ userId }: { userId: string }) {
   ];
   return (
     <div className="space-y-10">
+      {invitations}
       <ul className="flex flex-wrap gap-x-10 gap-y-3 border-y border-line py-4">
         {totals.map(([number, label]) => <li key={label}><strong className="font-display text-2xl">{number}</strong> <span className="text-muted">{label}</span></li>)}
       </ul>

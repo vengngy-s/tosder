@@ -107,6 +107,11 @@ export async function databaseToken(): Promise<string> {
 }
 
 export const sendResetCode = (email: string) => call("/email-otp/send-verification-otp", { email, type: "forget-password" });
+export const sendConfirmationCode = (email: string) => call("/email-otp/send-verification-otp", { email, type: "email-verification" });
+export async function confirmEmail(email: string, otp: string) {
+  try { await call("/email-otp/verify-email", { email, otp }); }
+  catch (error) { throw error instanceof AuthError && error.code === "INVALID_OTP" ? new AuthError(error.code, "That code isn't right. Check it and try again.") : error; }
+}
 export const changePassword = (currentPassword: string, newPassword: string) => call("/change-password", { currentPassword, newPassword, revokeOtherSessions: true });
 export const resetPassword = (email: string, otp: string, password: string) => call("/email-otp/reset-password", { email, otp, password });
 
