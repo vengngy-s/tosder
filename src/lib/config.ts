@@ -6,6 +6,7 @@
 const region = "c-7.ap-southeast-1.aws.neon.tech";
 const backend = (branch: string, endpoint: string) => ({
   relay: `https://${branch}-auth.compute.${region}`,
+  files: `https://${branch}-files.compute.${region}`,
   auth: `https://${endpoint}.neonauth.${region}/neondb/auth`,
   data: `https://${endpoint}.apirest.${region}/neondb/rest/v1`,
 });

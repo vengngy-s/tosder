@@ -1,10 +1,13 @@
 "use client";
-import { ArrowDown, ArrowLeft, Send, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { arrange, chatPeople, type ChatPerson, clock, dayLabel, findLinks, type Message } from "@/lib/chat";
 import { getTrip } from "@/lib/trips";
+import { ChatComposer } from "./chat-composer";
+import { ChatPhoto } from "./chat-photo";
+import { ChatVoice } from "./chat-voice";
 import { useChats } from "./chats-provider";
 import { ConfirmButton } from "./confirm-button";
 import { Loading, LoadFailed } from "./load-states";
@@ -101,13 +104,13 @@ function Conversation({ tripId, userId, people, refreshPeople }: { tripId: strin
             {fetching === "failed" && <p role="alert" className="mt-2 text-danger">They didn&apos;t load. Check your connection and try again.</p>}
           </div>
         )}
-        {!list.length && <div className="m-auto max-w-sm py-10 text-center"><h2 className="text-xl font-bold">No messages yet</h2><p className="mt-1.5 text-muted">Everyone in this trip can read and write here. People who join later can read it too.</p></div>}
+        {!list.length && <div className="m-auto max-w-sm py-10 text-center"><h2 className="text-xl font-bold">No messages yet</h2><p className="mt-1.5 text-muted">Write, send photos or record your voice. Everyone in this trip can see it, and so can people who join later.</p></div>}
         <div role="log" aria-label="Messages"><ol>
           {arrange(list).map(({ message, newDay, first, last }) => (
             <li key={message.id}>
               {newDay && <p className="my-4 text-center text-sm font-semibold text-muted">{dayLabel(message.created_at)}</p>}
-              <Bubble message={message} mine={message.sender_id === userId} name={names.get(message.sender_id) ?? "Unknown"} first={first} last={last}
-                remove={() => chat.remove(message.id)} retry={() => void chat.retry(message)} discard={() => chat.discard(message.id)} />
+              <Bubble message={message} mine={message.sender_id === userId} name={message.sender_id === userId ? "you" : names.get(message.sender_id) ?? "Unknown"} first={first} last={last}
+                remove={() => chat.remove(message)} retry={() => void chat.retry(message)} discard={() => chat.discard(message.id)} />
             </li>
           ))}
         </ol></div>
@@ -115,7 +118,7 @@ function Conversation({ tripId, userId, people, refreshPeople }: { tripId: strin
       <div className="sticky bottom-0 -mx-4 border-t border-line bg-paper px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12">
         {unseen && <button type="button" onClick={toEnd} className="btn btn-primary absolute -top-14 left-1/2 -translate-x-1/2 gap-2 shadow-lg"><ArrowDown size={18} aria-hidden />New messages</button>}
         {(offline || error) && <p role="status" className="mb-2 text-sm font-semibold text-danger">{error ?? "Tosder can't connect. New messages appear when you're back online."}</p>}
-        <Composer send={(body) => { follow.current = true; void chat.send(body); }} />
+        <ChatComposer send={(body, drafts) => { follow.current = true; void chat.send(body, drafts); }} />
       </div>
     </>
   );
@@ -124,19 +127,19 @@ function Conversation({ tripId, userId, people, refreshPeople }: { tripId: strin
 type BubbleProps = { message: Message; mine: boolean; name: string; first: boolean; last: boolean; remove: () => Promise<void>; retry: () => void; discard: () => void };
 
 function Bubble({ message, mine, name, first, last, remove, retry, discard }: BubbleProps) {
-  const { body, created_at, deleted_at, state } = message;
+  const { body, created_at, deleted_at, file, draft, state } = message;
   return (
     <div className={`group flex flex-col ${mine ? "items-end" : "items-start"} ${first ? "mt-3" : "mt-1"}`}>
       {first && !mine && <p className="mb-1 max-w-full truncate px-1 text-sm font-semibold">{name}</p>}
       <div className={`flex max-w-[88%] items-center gap-1 sm:max-w-[75%] lg:max-w-[65%] ${mine ? "flex-row-reverse" : ""}`}>
-        {deleted_at ? <p className="rounded-2xl border border-dashed border-field px-3.5 py-2 italic text-muted">Message deleted</p> : (
-          <p className={`min-w-0 whitespace-pre-wrap rounded-2xl px-3.5 py-2 [overflow-wrap:anywhere] ${mine ? "bg-forest text-white" : "border border-line bg-card"} ${state ? "opacity-70" : ""}`}>
-            {findLinks(body).map(({ text, link }, index) => (link ? <a key={index} href={text} target="_blank" rel="noopener noreferrer" className="underline">{text}</a> : text))}
-          </p>
+        {deleted_at ? <p className="rounded-2xl border border-dashed border-field px-3.5 py-2 italic text-muted">Message deleted</p> : file?.kind === "photo" ? <div className={`min-w-0 ${state ? "opacity-70" : ""}`}><ChatPhoto file={file} draft={draft} name={name} /></div> : (
+          <div className={`min-w-0 whitespace-pre-wrap rounded-2xl px-3.5 py-2 [overflow-wrap:anywhere] ${mine ? "bg-forest text-white" : "border border-line bg-card"} ${state ? "opacity-70" : ""}`}>
+            {file ? <ChatVoice id={file.id} seconds={file.seconds ?? 0} local={draft?.full} name={name} /> : findLinks(body).map(({ text, link }, index) => (link ? <a key={index} href={text} target="_blank" rel="noopener noreferrer" className="underline">{text}</a> : text))}
+          </div>
         )}
         {mine && !deleted_at && !state && (
           <ConfirmButton label="Delete message" className="grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-mist focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0" title="Delete this message?"
-            text="Its text will be gone for everyone in the trip. You can't undo this." confirm="Delete" action={remove}><Trash2 size={16} aria-hidden /></ConfirmButton>
+            text="It will be gone for everyone in the trip. You can't undo this." confirm="Delete" action={remove}><Trash2 size={16} aria-hidden /></ConfirmButton>
         )}
       </div>
       {state === "sending" && <p className="mt-0.5 px-1 text-xs text-muted">Sending…</p>}
@@ -148,32 +151,5 @@ function Bubble({ message, mine, name, first, last, remove, retry, discard }: Bu
       )}
       {last && !state && <time dateTime={created_at} className="mt-0.5 px-1 text-xs text-muted">{clock(created_at)}</time>}
     </div>
-  );
-}
-
-function Composer({ send }: { send: (body: string) => void }) {
-  const [text, setText] = useState("");
-  const box = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const field = box.current!;
-    field.style.height = "auto";
-    field.style.height = `${Math.min(field.scrollHeight + 2, 160)}px`;
-  }, [text]);
-  function submit() {
-    if (!text.trim()) return;
-    send(text.trim());
-    setText("");
-    box.current?.focus();
-  }
-  return (
-    <form className="flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      <textarea ref={box} rows={1} value={text} maxLength={4000} aria-label="Message" placeholder="Write a message" onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          // With a keyboard, Enter sends. On a phone it starts a new line, and never while a word is still being composed.
-          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) { event.preventDefault(); submit(); }
-        }}
-        className="block min-h-12 flex-1 resize-none rounded-2xl border border-field bg-card px-4 py-[0.7rem] text-base text-ink" />
-      <button type="submit" aria-label="Send" disabled={!text.trim()} className="grid size-12 shrink-0 place-items-center rounded-full bg-forest text-white disabled:opacity-45"><Send size={20} aria-hidden /></button>
-    </form>
   );
 }
