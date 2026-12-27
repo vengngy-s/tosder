@@ -343,7 +343,8 @@ describe("group chat", () => {
   const chat = id(120), alone = id(121), first = id(131);
   const say = (who: keyof typeof people, body: string, message = crypto.randomUUID(), where = chat) => as(who, `insert into messages (id, trip_id, sender_id, body) values ('${message}', '${where}', '${people[who]}', '${body}')`);
   const mine = async (who: keyof typeof people) => (await as(who, "select * from my_chats()")).find(({ trip_id }) => trip_id === chat);
-  const readAll = (who: keyof typeof people) => as(who, `select mark_read('${chat}', now())`);
+  /** The test database counts whole milliseconds, so two steps could share one. */
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
 
   beforeAll(async () => {
     await as("owner", `insert into trips (id, owner_id, title) values ('${chat}', '${people.owner}', 'Mondulkiri'), ('${alone}', '${people.owner}', 'Solo')`);
@@ -357,10 +358,12 @@ describe("group chat", () => {
   it("counts other people's new messages until they are read, and never goes back", async () => {
     await say("viewer", "Hello"); await say("viewer", "Is the bus booked?"); await say("editor", "Yes");
     expect([(await mine("owner"))!.unread, (await mine("editor"))!.unread, (await mine("viewer"))!.unread]).toEqual([3, 2, 1]);
-    await readAll("owner");
+    await pause();
+    await as("owner", `select mark_read('${chat}', now())`);
     await as("owner", `select mark_read('${chat}', '2020-01-01')`);
     expect((await mine("owner"))!.unread).toBe(0);
     await as("editor", `select mark_read('${chat}', '2999-01-01')`);
+    await pause();
     await say("viewer", "Great");
     expect([(await mine("owner"))!.unread, (await mine("editor"))!.unread]).toEqual([1, 1]);
   });
@@ -376,6 +379,7 @@ describe("group chat", () => {
     const wrong = crypto.randomUUID();
     await say("editor", "Wrong chat", wrong);
     const [{ now }] = await as("viewer", "select clock_timestamp()::text as now");
+    await pause();
     for (const person of ["owner", "viewer", "outsider", "visitor"] as const) expect(await count(person, `select delete_message('${wrong}')`)).toBe("refused");
     await as("editor", `select delete_message('${wrong}')`);
     expect(await as("viewer", `select id, body from messages where trip_id = '${chat}' and changed_at > '${now}'`)).toEqual([{ id: wrong, body: "" }]);
