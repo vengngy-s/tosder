@@ -1,4 +1,4 @@
-import { MapPin } from "lucide-react";
+import { MapPin, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { countryName } from "@/lib/countries";
 import { formatDates, statusLabels, stoneText, tripStatus, type Status } from "@/lib/dates";
@@ -25,6 +25,12 @@ export function TripStone({ trip, className = "" }: { trip: Trip; className?: st
   );
 }
 
+/** Shown only for trips shared with others. */
+function PeopleCount({ trip }: { trip: Trip }) {
+  if (!trip.trip_members.length) return null;
+  return <span className="ml-auto flex items-center gap-1.5 text-sm text-muted"><UsersRound size={17} aria-hidden />{trip.trip_members.length + 1} people</span>;
+}
+
 const places = (trip: Trip) => trip.destinations.map((item) => item.name).join(" → ") || countryName(trip.country_code) || "No destinations yet";
 
 export function TripCard({ trip }: { trip: Trip }) {
@@ -38,7 +44,7 @@ export function TripCard({ trip }: { trip: Trip }) {
         <h2 className="break-words text-xl font-bold"><Link href={`/trips/view?id=${trip.id}`} className="after:absolute after:inset-0">{trip.title}</Link></h2>
         <p className="mt-1">{formatDates(trip.start_date, trip.end_date)}</p>
         <p className="mt-1 line-clamp-2 flex gap-1.5 text-muted"><MapPin size={17} className="mt-1 shrink-0" aria-hidden />{places(trip)}</p>
-        <p className="mt-auto flex items-center gap-2 pt-4"><StatusBadge trip={trip} /><span className="text-sm text-muted">{visibilityLabel(trip.visibility)}</span></p>
+        <p className="mt-auto flex items-center gap-2 pt-4"><StatusBadge trip={trip} /><span className="text-sm text-muted">{visibilityLabel(trip.visibility)}</span><PeopleCount trip={trip} /></p>
       </div>
     </li>
   );

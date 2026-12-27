@@ -21,7 +21,7 @@ the code is public. Every permission is therefore enforced inside the database.
 
 - `app.role_in(trip)` is the only place that decides someone's role. Every row rule uses it.
 - `app.me()` is who is asking. Never call Neon's `auth.uid()`: it can lose the person's identity on a new connection (see 0005).
-- Column rights decide which fields a browser may write. Owner, trip, version and token hashes are never writable.
+- Column rights decide which fields a browser may write. Owner, trip, version and invitation links are never writable.
 - Strangers read published trips only through the `public_trips` view, which lists its public columns.
 - Edits send the `version` they started from. If it has changed, nothing is saved and the person is told.
 - `save_item` saves an activity, its day and its details together, and puts it in time order. Changing only the order is not an edit.
@@ -29,6 +29,9 @@ the code is public. Every permission is therefore enforced inside the database.
 - Browsers can only read expenses. `save_expense` and `delete_expense` write them, so nobody can record a payment for someone else.
 - `import_trip` saves a whole trip from an Excel file in one step, through the same functions as the site. The file is read in the
   browser and never uploaded. `src/lib/import.ts` says which columns it reads. `scripts/make-template.py` makes the template.
+- Invitations are written only by functions (0009). An emailed invitation works only for an account with that address: with its secret link,
+  or without it once the address is confirmed. A join link needs a trip that isn't Private, and stops when the owner removes someone.
+- An error with code `TS400` carries a message written for the person using Tosder.
 - An expense is rejected unless its payments and shares both add up to its amount.
 - A new table needs row rules in the same migration. A test fails if any table lacks them.
 
@@ -41,6 +44,7 @@ the code is public. Every permission is therefore enforced inside the database.
 - **No email confirmation:** people can use Tosder straight after signing up, so an address is not proof of identity.
   Email invitations must check `emailVerified` before trusting one. Password reset still emails a code.
 - **Visibility:** Private trips add people by email. Invite Only trips also allow a join link. Public trips can be discovered.
+- **Invitations:** Tosder sends no email itself. The owner passes on the link in any chat app. The secret follows a `#`, so no server sees it.
 - **Expenses:** equal and custom splits. "Who owes whom" is paid minus owed.
 - **Currencies:** every amount keeps the currency it was typed in. Totals use the trip's main currency and the rates people enter
   for that trip. An amount without a rate is left out, and the page says so.
@@ -59,4 +63,4 @@ the code is public. Every permission is therefore enforced inside the database.
 
 ## Phases
 
-1. Foundation (done) 2. User management (done, except photos and Google) 3. Trips (done, except photos and documents) 4. Itineraries (done, except photos) 5. Group collaboration 6. Budget and expenses (done, except splits and totals by member) 7. Public community 8. Offline 9. Notifications and launch
+1. Foundation (done) 2. User management (done, except photos and Google) 3. Trips (done, except photos and documents) 4. Itineraries (done, except photos) 5. Group collaboration (invitations and people done; chat and live updates to do) 6. Budget and expenses (done, except splits and totals by member) 7. Public community 8. Offline 9. Notifications and launch
