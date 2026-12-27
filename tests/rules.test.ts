@@ -339,6 +339,67 @@ describe("shared expenses", () => {
   });
 });
 
+describe("group chat", () => {
+  const chat = id(120), alone = id(121), first = id(131);
+  const say = (who: keyof typeof people, body: string, message = crypto.randomUUID(), where = chat) => as(who, `insert into messages (id, trip_id, sender_id, body) values ('${message}', '${where}', '${people[who]}', '${body}')`);
+  const mine = async (who: keyof typeof people) => (await as(who, "select * from my_chats()")).find(({ trip_id }) => trip_id === chat);
+  /** The test database counts whole milliseconds, so two steps could share one. */
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+  beforeAll(async () => {
+    await as("owner", `insert into trips (id, owner_id, title) values ('${chat}', '${people.owner}', 'Mondulkiri'), ('${alone}', '${people.owner}', 'Solo')`);
+    await say("owner", "Before anyone joined", first);
+    await db.exec(`insert into trip_members values ('${chat}', '${people.editor}', 'editor'), ('${chat}', '${people.viewer}', 'viewer')`);
+  });
+  it("shows new members what was said before, without calling it new", async () => {
+    expect(await mine("viewer")).toMatchObject({ unread: 0, last_body: "Before anyone joined", last_name: "owner", last_deleted: false });
+    expect(await count("viewer", `select * from messages where trip_id = '${chat}'`)).toBe(1);
+  });
+  it("counts other people's new messages until they are read, and never goes back", async () => {
+    await say("viewer", "Hello"); await say("viewer", "Is the bus booked?"); await say("editor", "Yes");
+    expect([(await mine("owner"))!.unread, (await mine("editor"))!.unread, (await mine("viewer"))!.unread]).toEqual([3, 2, 1]);
+    await pause();
+    await as("owner", `select mark_read('${chat}', now())`);
+    await as("owner", `select mark_read('${chat}', '2020-01-01')`);
+    expect((await mine("owner"))!.unread).toBe(0);
+    await as("editor", `select mark_read('${chat}', '2999-01-01')`);
+    await pause();
+    await say("viewer", "Great");
+    expect([(await mine("owner"))!.unread, (await mine("editor"))!.unread]).toEqual([1, 1]);
+  });
+  it("lists only group chats, and only for people in them", async () => {
+    expect((await as("owner", "select trip_id from my_chats()")).map(({ trip_id }) => trip_id)).not.toContain(alone);
+    expect(await as("outsider", "select * from my_chats()")).toEqual([]);
+    expect(await count("visitor", "select * from my_chats()")).toBe("refused");
+    expect(await count("outsider", `select * from chat_people('${chat}')`)).toBe(0);
+    expect(await count("outsider", `select mark_read('${chat}', now())`)).toBe("refused");
+    expect(await count("owner", "select * from trip_reads")).toBe("refused");
+  });
+  it("deletes only your own message, text included, and reports it as a change", async () => {
+    const wrong = crypto.randomUUID();
+    await say("editor", "Wrong chat", wrong);
+    const [{ now }] = await as("viewer", "select clock_timestamp()::text as now");
+    await pause();
+    for (const person of ["owner", "viewer", "outsider", "visitor"] as const) expect(await count(person, `select delete_message('${wrong}')`)).toBe("refused");
+    await as("editor", `select delete_message('${wrong}')`);
+    expect(await as("viewer", `select id, body from messages where trip_id = '${chat}' and changed_at > '${now}'`)).toEqual([{ id: wrong, body: "" }]);
+    expect(await mine("viewer")).toMatchObject({ last_deleted: true, last_body: "" });
+    expect(await count("editor", `select delete_message('${wrong}')`)).toBe("refused");
+    expect(await count("editor", `update messages set body = 'Changed' where id = '${wrong}'`)).toBe("refused");
+  });
+  it("refuses empty and endless messages, and saves a resent one once", async () => {
+    for (const body of ["", " \n ", "x".repeat(4001)]) await expect(say("owner", body)).rejects.toMatchObject({ code: "23514" });
+    await expect(say("owner", "Again", first)).rejects.toMatchObject({ code: "23505" });
+  });
+  it("keeps the name of someone who left, but they can't read or write", async () => {
+    await as("viewer", `delete from trip_members where trip_id = '${chat}' and user_id = '${people.viewer}'`);
+    expect((await as("owner", `select name, here from chat_people('${chat}') order by name`))).toEqual([{ name: "editor", here: true }, { name: "owner", here: true }, { name: "viewer", here: false }]);
+    expect(await count("viewer", `select * from messages where trip_id = '${chat}'`)).toBe(0);
+    await expect(say("viewer", "Still here?")).rejects.toMatchObject({ code: "42501" });
+    expect(await mine("viewer")).toBeUndefined();
+  });
+});
+
 describe("group trips", () => {
   const group = id(95);
   const confirm = (person: keyof typeof people, yes = true) => db.query(`update neon_auth."user" set "emailVerified" = $1 where id = $2`, [yes, people[person]]);

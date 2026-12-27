@@ -49,6 +49,9 @@ the code is public. Every permission is therefore enforced inside the database.
 - **Expenses:** one person pays; the cost is split equally or by exact amounts. The database decides equal shares, and the odd cents go to
   different people for different expenses. "Who owes whom" is paid minus share plus paybacks, in the main currency (`src/lib/split.ts`).
   Paybacks are kept in `settlements`. People who leave keep their part and their name.
+- **Chat:** an open chat asks for changes every 3 seconds, slower when nobody touches the page, and not at all when it's out of view
+  (`src/lib/chat.ts`). Elsewhere the unread count refreshes every minute. Neon Realtime would be instant, but in its beta it can't use row
+  rules, and turning it on changes the whole Neon project for good. Deleting a message wipes its text.
 - **Currencies:** every amount keeps the currency it was typed in. Totals use the trip's main currency and the rates people enter
   for that trip. An amount without a rate is left out, and the page says so.
 - **Planned amounts:** a category's own amount replaces the estimates of its activities.
@@ -66,4 +69,4 @@ the code is public. Every permission is therefore enforced inside the database.
 
 ## Phases
 
-1. Foundation (done) 2. User management (done, except photos and Google) 3. Trips (done, except photos and documents) 4. Itineraries (done, except photos) 5. Group collaboration (invitations and people done; chat and live updates to do) 6. Budget and expenses (done) 7. Public community 8. Offline 9. Notifications and launch
+1. Foundation (done) 2. User management (done, except photos and Google) 3. Trips (done, except photos and documents) 4. Itineraries (done, except photos) 5. Group collaboration (invitations, people and chat done; live updates of plans to do) 6. Budget and expenses (done) 7. Public community 8. Offline 9. Notifications and launch
