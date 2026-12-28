@@ -8,6 +8,7 @@ import { daysBetween, formatDates } from "@/lib/dates";
 import { deleteTrip, getTripAccess, visibilityLabel } from "@/lib/trips";
 import { BudgetSummary } from "./budget-summary";
 import { ConfirmButton } from "./confirm-button";
+import { CoverChooser } from "./cover-chooser";
 import { Destinations } from "./destinations";
 import { Loading, LoadFailed } from "./load-states";
 import { PlanSummary } from "./plan-summary";
@@ -50,6 +51,7 @@ function Details({ id, userId }: { id: string; userId: string }) {
         <div className="relative">
           <TripCover trip={trip} sizes="100vw" credit className="h-52 w-full sm:h-80" />
           <TripStone trip={trip} className="absolute bottom-0 right-5 origin-bottom-right scale-125 border-b-0 sm:right-8" />
+          {canEdit && <CoverChooser trip={trip} reload={result.reload} />}
         </div>
         <div className="p-5 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-4">

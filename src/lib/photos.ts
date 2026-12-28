@@ -1,7 +1,9 @@
+import type { CoverPhoto } from "./covers";
 import { countryName } from "./countries";
 import { type PhotoRow, photoRows } from "./photo-list";
 
-export type Photo = { country: string; place: string; names: string[]; by: string; licence: string; page: string; sizes: { src: string; width: number }[] };
+/** `file` is the last part of its address at Wikimedia, with the folder. */
+export type Photo = { country: string; place: string; names: string[]; by: string; licence: string; file: string; width: number; page: string; sizes: { src: string; width: number }[] };
 type Place = { name: string; country_code: string | null };
 type Pictured = { title: string; country_code: string | null; destinations?: Place[] };
 
@@ -11,7 +13,7 @@ function toPhoto([country, places, file, by, licence, width = 1280]: PhotoRow): 
   const name = encodeURIComponent(file.slice(3));
   const names = places.split(", ");
   return {
-    country, place: names[0], names: names.map(plain), by, licence, page: `https://commons.wikimedia.org/wiki/File:${name}`,
+    country, place: names[0], names: names.map(plain), by, licence, file, width, page: `https://commons.wikimedia.org/wiki/File:${name}`,
     sizes: widths.filter((size) => size <= width).map((size) => ({ width: size, src: `https://upload.wikimedia.org/wikipedia/commons/thumb/${file[0]}/${file.slice(0, 2)}/${name}/${size}px-${name}` })),
   };
 }
@@ -20,6 +22,12 @@ function plain(text: string) {
   return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 export const photos = photoRows.map(toPhoto);
+
+/** A photo someone chose from Wikimedia Commons. */
+export const chosenPhoto = ({ file, place, by, licence, width }: CoverPhoto): Photo => ({ ...toPhoto(["", "", file, by, licence, width]), place });
+
+/** Tosder's own photos of the places a text mentions. */
+export const photosOf = (text: string) => photos.filter((photo) => mention(photo, text) >= 0);
 
 /** Where a photo's place is mentioned in a text, as whole words. -1 if it isn't. */
 function mention(photo: Photo, text: string) {

@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
-import { type Photo, tripPhoto } from "@/lib/photos";
+import { chosenPhoto, type Photo, tripPhoto } from "@/lib/photos";
 import type { Trip } from "@/lib/trips";
+import { useFile } from "./use-file";
 
 const palettes = [
   { sky: "#bfe3f2", sun: "#ffe08a", far: "#7fb0c9", near: "#4d8f7c", ground: "#8dbb58" },
@@ -43,14 +44,18 @@ export function PlacePhoto({ photo, sizes, className = "", children }: { photo: 
   );
 }
 
-type Props = { trip: Pick<Trip, "id" | "title" | "country_code"> & { destinations?: Pick<Trip["destinations"][number], "name" | "country_code">[] }; sizes?: string; credit?: boolean; className?: string };
+type Props = {
+  trip: Pick<Trip, "id" | "title" | "country_code"> & Partial<Pick<Trip, "cover_photo" | "cover_file">> & { destinations?: Pick<Trip["destinations"][number], "name" | "country_code">[] };
+  sizes?: string; credit?: boolean; className?: string;
+};
 
+/** The cover someone chose, or else the photo that fits the trip best. */
 export function TripCover({ trip, sizes = "(min-width: 1280px) 25rem, (min-width: 640px) 50vw, 100vw", credit, className = "" }: Props) {
-  const photo = tripPhoto(trip);
+  const photo = trip.cover_photo ? chosenPhoto(trip.cover_photo) : tripPhoto(trip);
   return (
     <div className={`relative overflow-hidden ${className}`}>
       <Drawing id={trip.id} />
-      {photo && (
+      {trip.cover_file ? <OwnPicture key={trip.cover_file} id={trip.cover_file} small={sizes !== "100vw"} /> : photo && (
         <PlacePhoto key={photo.page} photo={photo} sizes={sizes} className="absolute inset-0 size-full">
           {credit && (
             <p className="absolute bottom-0 left-0 max-w-[62%] rounded-tr-lg bg-black/65 px-3 py-1.5 text-xs text-white sm:max-w-[70%] sm:text-sm">
@@ -61,4 +66,11 @@ export function TripCover({ trip, sizes = "(min-width: 1280px) 25rem, (min-width
       )}
     </div>
   );
+}
+
+/** A picture someone uploaded. If it can't load, the drawing stays. */
+function OwnPicture({ id, small }: { id: string; small: boolean }) {
+  const { ref, url } = useFile<HTMLDivElement>(id, small);
+  // eslint-disable-next-line @next/next/no-img-element -- it only exists on this device
+  return <div ref={ref} className="absolute inset-0">{url && <img src={url} alt="Trip cover" className="size-full object-cover" />}</div>;
 }

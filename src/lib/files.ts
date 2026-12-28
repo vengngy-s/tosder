@@ -77,11 +77,14 @@ export function loadFile(id: string, small: boolean) {
   return loading.get(name)!;
 }
 
-/** After deleting a message: takes its file off this device, and has Tosder clear away files nobody can open. */
+/** Has Tosder clear away files nobody can open any more. */
+export const clearUnused = () => ask("/clean", {});
+
+/** After deleting a message: takes its file off this device too. */
 export async function clearFile(id: string) {
   const store = await cache();
   await Promise.all([true, false].map((small) => store?.delete(place(nameOf(id, small)))));
-  await ask("/clean", {});
+  await clearUnused();
 }
 
 /** Fits a picture inside a square, without making it bigger. */
