@@ -4,7 +4,7 @@ test("a cover can be a free photo or an uploaded picture, and visitors see it on
   test.setTimeout(150_000);
   const mark = `${info.project.name} ${Date.now()}`;
   const picture = "public/icon-512.png";
-  const found = (name: string, index: number, licence = "CC BY-SA 4.0") => ({ title: `File:${name}.jpg`, index, imageinfo: [{ url: `https://upload.wikimedia.org/wikipedia/commons/a/a1/${name.replaceAll(" ", "_")}.jpg`, width: 3000, height: 2000, extmetadata: { Artist: { value: "<a href='//x'>Dara &amp; Co</a>" }, LicenseShortName: { value: licence } } }] });
+  const found = (name: string, index: number, licence = "CC BY-SA 4.0") => ({ title: `File:${name}.jpg`, index, imageinfo: [{ url: `https://upload.wikimedia.org/wikipedia/commons/a/a1/${name.replaceAll(" ", "_")}.jpg?utm_source=commons.wikimedia.org`, width: 3000, height: 2000, extmetadata: { Artist: { value: "<a href='//x'>Dara &amp; Co</a>" }, LicenseShortName: { value: licence } } }] });
   const watch = async (who: Page) => {
     who.on("pageerror", (error) => console.log(`[browser] ${error.message}`));
     who.on("response", (response) => { if (response.status() >= 400) console.log(`[browser] ${response.status()} ${new URL(response.url()).pathname}`); });

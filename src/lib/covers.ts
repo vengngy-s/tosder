@@ -22,7 +22,7 @@ const textOf = (html: unknown) => (new DOMParser().parseFromString(String(html ?
 export function readResults(pages: Page[]): CoverPhoto[] {
   return [...pages].sort((a, b) => a.index - b.index).flatMap(({ title, imageinfo }) => {
     const info = imageinfo?.[0];
-    const path = info && /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/[0-9a-f]\/([0-9a-f]{2}\/[^/?#]+)$/.exec(info.url)?.[1];
+    const path = info && /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/[0-9a-f]\/([0-9a-f]{2}\/[^/?#]+)(?:\?.*)?$/.exec(info.url)?.[1];
     if (!info || !path || !/\.jpe?g$/i.test(path)) return [];
     const [file, by, licence] = [decodeURIComponent(path), textOf(info.extmetadata?.Artist?.value).slice(0, 200), String(info.extmetadata?.LicenseShortName?.value ?? "")];
     const shape = info.width / info.height;

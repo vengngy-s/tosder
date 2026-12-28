@@ -7,7 +7,7 @@ it.each([["Koh Rong Trip", "Koh Rong"], ["Weekend in Hội An with friends 2027"
 describe("photos found at Wikimedia", () => {
   // Enough of the browser's reader for these tests. The browser tests use the real one.
   beforeAll(() => vi.stubGlobal("DOMParser", class { parseFromString(html: string) { return { body: { textContent: html.replace(/<[^>]*>/g, "") } }; } }));
-  const page = (change: object = {}, meta: object = {}, index = 1) => ({ title: "File:Lazy Beach, Koh Rong - panoramio.jpg", index, imageinfo: [{ url: "https://upload.wikimedia.org/wikipedia/commons/a/a1/Lazy_Beach%2C_Koh_Rong_-_panoramio.jpg", width: 3000, height: 2000,
+  const page = (change: object = {}, meta: object = {}, index = 1) => ({ title: "File:Lazy Beach, Koh Rong - panoramio.jpg", index, imageinfo: [{ url: "https://upload.wikimedia.org/wikipedia/commons/a/a1/Lazy_Beach%2C_Koh_Rong_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_content=original", width: 3000, height: 2000,
     extmetadata: { Artist: { value: '<a href="//x">Dara</a>' }, LicenseShortName: { value: "CC BY-SA 3.0" }, ...meta }, ...change }] });
   it("keeps what a cover needs, in the order Wikimedia gives", () => {
     const [photo, second] = readResults([page({ width: 2400 }, {}, 2), page()]);
