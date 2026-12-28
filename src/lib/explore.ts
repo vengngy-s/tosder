@@ -1,9 +1,10 @@
+import type { CoverPhoto } from "./covers";
 import { db } from "./db";
 import { UserError } from "./errors";
 import type { Category, Mode } from "./itinerary";
 
 export type PublicTrip = {
-  id: string; title: string; description: string | null; country_code: string | null; start_date: string | null; end_date: string | null; show_plan: boolean;
+  id: string; title: string; description: string | null; country_code: string | null; start_date: string | null; end_date: string | null; show_plan: boolean; cover_photo: CoverPhoto | null; cover_file: string | null;
   traveller_id: string; traveller: string; copies: number; destinations: { name: string; country_code: string | null; description: string | null }[];
 };
 export type PublicItem = {
