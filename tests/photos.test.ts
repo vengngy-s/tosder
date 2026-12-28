@@ -37,6 +37,11 @@ describe("Cambodia", () => {
   it.each([["Kompong Thom", "Kampong Thom"], ["Takeo", "Takeo"], ["Sihanoukville", "Sihanoukville"], ["Mondul Kiri", "Mondulkiri"], ["Banlung", "Ratanakiri"]])("knows %s as %s", (name, expected) => {
     expect(placePhoto(place(name, "KH"))?.place).toBe(expected);
   });
+  it.each([["Koh Rong Trip", "Koh Rong"], ["Koh Rong Samloem with friends", "Koh Rong Samloem"], ["Koh Rong Sanloem", "Koh Rong Samloem"], ["Angkor Thom", "Bayon"], ["Bayon at sunrise", "Bayon"], ["Angkor Wat", "Angkor Wat"], ["Siem Reap", "Siem Reap"],
+    ["Bokor weekend", "Bokor"], ["Kampot", "Kampot"], ["Kirirom National Park", "Kirirom"], ["Kulen waterfall", "Phnom Kulen"], ["Kompong Phluk", "Tonle Sap"], ["Phú Quốc", "Phu Quoc"], ["Koh Samui", "Koh Samui"]])("knows the trip %s, with or without a country", (title, expected) => {
+    expect(trip(title, null)).toBe(expected);
+    if (!["Phu Quoc", "Koh Samui"].includes(expected)) expect(trip(title, "KH")).toBe(expected);
+  });
   it("shows the province a trip goes to, not Angkor Wat", () => {
     expect(trip("Weekend with friends", "KH", place("Mondulkiri", "KH"))).toBe("Mondulkiri");
     expect(trip("Koh Kong 2027", "KH")).toBe("Koh Kong");
