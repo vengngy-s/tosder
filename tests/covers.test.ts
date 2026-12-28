@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { readResults, searchWords } from "../src/lib/covers";
 import { chosenPhoto, photosOf } from "../src/lib/photos";
 
-it.each([["Koh Rong Trip", "Koh Rong"], ["Weekend in Hội An with friends 2027", "Hội An"], ["Barcelona to Zagreb", "Barcelona Zagreb"], ["Family trip", "Family trip"], ["កោះរ៉ុង", "កោះរ៉ុង"]])("searches for the place in %s", (title, words) => expect(searchWords(title)).toBe(words));
+it.each([["Koh Rong Trip", "Koh Rong"], ["Weekend in Hội An with friends 2027", "Hội An"], ["Barcelona to Zagreb", "Barcelona Zagreb"], ["New York", "New York"], ["Family trip", "Family"], ["Our trip", "Our"], ["trip", "trip"], ["កោះរ៉ុង", "កោះរ៉ុង"]])("searches for the place in %s", (title, words) => expect(searchWords(title)).toBe(words));
 
 describe("photos found at Wikimedia", () => {
   // Enough of the browser's reader for these tests. The browser tests use the real one.

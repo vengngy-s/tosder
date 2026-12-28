@@ -5,10 +5,12 @@ import { type Trip, updateTrip } from "./trips";
 /** A photo on Wikimedia Commons. Whoever made it must always be named. */
 export type CoverPhoto = { file: string; place: string; by: string; licence: string; width: number };
 
-const skipped = new Set("a an and at by family for friends from getaway holiday holidays honeymoon in my new of on our the to tour travel trip vacation visit weekend with year day days week weeks".split(" "));
+const tripWords = new Set("trip trips travel tour getaway vacation holiday holidays honeymoon weekend week weeks day days".split(" "));
+/** Left out only when written small: "Hoi An" and "New York" need theirs. */
+const smallWords = new Set("a an and at by family for friends from in my new of on our the to visit with year".split(" "));
 /** What to search for: the trip's name without words like "trip" or a year, or everything if nothing is left. */
 export function searchWords(title: string) {
-  const words = title.split(/[^\p{L}\p{M}\p{N}'’-]+/u).filter((word) => word && !skipped.has(word.toLowerCase()) && !/^\d+$/.test(word));
+  const words = title.split(/[^\p{L}\p{M}\p{N}'’-]+/u).filter((word) => word && !tripWords.has(word.toLowerCase()) && !smallWords.has(word) && !/^\d+$/.test(word));
   return words.join(" ") || title.trim();
 }
 
