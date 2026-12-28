@@ -446,7 +446,7 @@ describe("photos and voice messages", () => {
     expect(await opened()).toBe(before + 30000 + 60000 + 300000);
     expect(await count("outsider", open([photo, voice]))).toBe(0);
     expect(await count("outsider", `select * from chat_files where id = '${photo}'`)).toBe(0);
-    expect(await count("visitor", open([photo]))).toBe("refused");
+    expect(await count("visitor", open([photo]))).toBe(0);
     expect(await count("owner", "select * from app.traffic")).toBe("refused");
   });
   it("pauses before Neon's monthly limit stops everything", async () => {
@@ -664,7 +664,7 @@ describe("public trips", () => {
   it("shows strangers the plan only when the owner chose to", async () => {
     for (const who of ["visitor", "outsider"] as const) {
       const trip = (await open(who, shown))!;
-      expect(Object.keys(trip).sort()).toEqual(["copies", "country_code", "description", "destinations", "end_date", "id", "items", "show_plan", "start_date", "title", "traveller", "traveller_id"]);
+      expect(Object.keys(trip).sort()).toEqual(["copies", "country_code", "cover_file", "cover_photo", "description", "destinations", "end_date", "id", "items", "show_plan", "start_date", "title", "traveller", "traveller_id"]);
       expect(trip.items).toMatchObject([{ day: 1, title: "Citadel", place: "Lang Co", location: "Le Loi", description: "Go early" }, { day: 3 }, { day: 3 }]);
       expect(trip.items).toContainEqual(expect.objectContaining({ title: "To the beach", mode: "bus", from_place: "Hue", to_place: "Lang Co" }));
       expect(await open(who, hidden)).toMatchObject({ title: "P-Dalat", items: [], destinations: [] });
@@ -726,6 +726,64 @@ describe("public trips", () => {
     expect((await db.query(`select reason, note from trip_reports where trip_id = '${shown}'`)).rows).toEqual([{ reason: "private", note: "My address" }]);
     for (const sql of [`select report_trip('${own}', 'spam', null)`, `select report_trip('${shown}', 'boring', null)`, "select * from trip_reports", "select * from trip_copies"]) expect(await count("outsider", sql), sql).toBe("refused");
     expect(await count("visitor", `select report_trip('${shown}', 'spam', null)`)).toBe("refused");
+  });
+});
+
+describe("trip covers", () => {
+  const [mine, other] = [id(400), id(401)], [picture, second, voice] = [id(402), id(403), id(404)];
+  const photo = { file: "41/Angkor_Wat.jpg", place: "Angkor Wat", by: "Someone", licence: "CC BY-SA 4.0", width: 2000 };
+  const choose = (value: object) => `update trips set cover_file = null, cover_photo = '${JSON.stringify(value)}' where id = '${mine}'`;
+  const use = (file: string, trip = mine) => `update trips set cover_photo = null, cover_file = '${file}' where id = '${trip}'`;
+  const open = (file: string) => `select * from open_files(array['${file}']::uuid[], true)`;
+  const add = (file: string, fields: object) => `select new_file('${mine}', '${file}', '${JSON.stringify(fields)}')`;
+  const looks = { kind: "photo", type: "image/jpeg", size: 1000, small_size: 100, width: 10, height: 10 };
+
+  beforeAll(async () => {
+    for (const trip of [mine, other]) await as("editor", `insert into trips (id, owner_id, title) values ('${trip}', '${people.editor}', 'Covered')`);
+    await db.exec(`insert into trip_members values ('${mine}', '${people.owner}', 'editor'), ('${mine}', '${people.viewer}', 'viewer')`);
+    await as("editor", add(picture, looks));
+    await as("owner", add(second, looks));
+    await as("editor", add(voice, { kind: "voice", type: "audio/mp4", size: 1000, seconds: 3 }));
+  });
+  it("can be a free photo, with its maker and licence, and nothing else", async () => {
+    expect(await count("editor", choose(photo))).toBe(1);
+    expect(await count("owner", choose(photo))).toBe(1);
+    expect(await count("viewer", choose(photo))).toBe(0);
+    for (const change of [{ file: "https://evil.test/x.jpg" }, { file: "41/../../x.jpg" }, { file: "41/x.jpg?y" }, { by: " " }, { licence: "All rights reserved" }, { licence: "CC BY-NC 4.0" }, { width: "2000" }, { extra: 1 }, { place: null }])
+      await expect(as("editor", choose({ ...photo, ...change })), JSON.stringify(change)).rejects.toMatchObject({ code: "23514" });
+  });
+  it("can be a picture its owner or an editor uploaded to this trip", async () => {
+    expect(await count("editor", use(picture))).toBe(1);
+    for (const [person, file, trip] of [["editor", second, mine], ["editor", voice, mine], ["editor", picture, other], ["owner", picture, other]] as const) expect(await count(person, use(file, trip)), `${person} ${file}`).not.toBe(1);
+    await expect(as("editor", `update trips set cover_photo = '${JSON.stringify(photo)}' where id = '${mine}'`)).rejects.toMatchObject({ code: "23514" });
+    // Someone else may still edit the trip.
+    expect(await count("owner", `update trips set description = 'New' where id = '${mine}'`)).toBe(1);
+  });
+  it("opens for people in the trip, and for everyone only while it is public", async () => {
+    expect(await count("viewer", open(picture))).toBe(1);
+    expect(await count("viewer", open(second))).toBe(0);
+    for (const person of ["outsider", "visitor"] as const) expect(await count(person, open(picture))).toBe(0);
+    await as("editor", `update trips set visibility = 'public' where id = '${mine}'`);
+    for (const person of ["outsider", "visitor"] as const) expect(await count(person, open(picture))).toBe(1);
+    expect((await as("visitor", `select open_public_trip('${mine}') as trip`))[0].trip).toMatchObject({ cover_file: picture, cover_photo: null });
+    expect(await count("visitor", `select * from chat_files`)).toBe("refused");
+    expect(await count("visitor", `select new_file('${mine}', '${id(405)}', '${JSON.stringify(looks)}')`)).toBe("refused");
+  });
+  it("gives visitors only a part of the monthly limit", async () => {
+    await db.exec("update app.traffic set visitors = 1000000000 where day = current_date");
+    expect(await count("visitor", open(picture))).toBe(0);
+    expect(await count("viewer", open(picture))).toBe(1);
+    await db.exec("update app.traffic set visitors = 0");
+  });
+  it("is kept while it is used, and cleared away after", async () => {
+    await db.exec(`update chat_files set created_at = now() - interval '2 days' where trip_id = '${mine}'`);
+    const unused = async () => (await db.query<{ id: string }>(`select id from chat_files where trip_id = '${mine}' and app.is_unused(id)`)).rows.map((row) => row.id);
+    expect(await unused()).not.toContain(picture);
+    expect(await unused()).toContain(second);
+    await as("editor", choose(photo));
+    expect(await unused()).toContain(picture);
+    expect(await count("visitor", open(picture))).toBe(0);
+    await as("editor", `update trips set visibility = 'private' where id = '${mine}'`);
   });
 });
 

@@ -72,6 +72,9 @@ the code is public. Every permission is therefore enforced inside the database.
 - **Planned amounts:** a category's own amount replaces the estimates of its activities.
 - **Covers:** `src/lib/photo-list.ts` lists checked photos on Wikimedia Commons, loaded straight from there. `src/lib/photos.ts` picks one
   by the trip's name, stops or country. A drawing stands in when there is none. Always credit them: `/photo-credits` lists them all.
+  People can choose another cover (0016): `src/lib/covers.ts` searches Wikimedia Commons from the browser and keeps the maker and licence
+  with the trip, or they upload a picture, which is kept like a photo in a chat. Anyone may open an uploaded cover while its trip is public.
+  Visitors without an account share a separate limit of 1 GB in 31 days.
 - **Trip addresses** look like `/trips/view/?id=…`, because GitHub Pages can only serve pages that exist at build time.
 - **Language:** English only.
 - **Migrations** are applied to Neon by hand, to `test` first and then `production`. Refresh the Data API afterwards
