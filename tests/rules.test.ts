@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
+import { photos } from "../src/lib/photos";
 
 // Runs the real migrations on an in-memory Postgres. Only Neon's own parts are stand-ins.
 let db: PGlite;
@@ -751,6 +752,11 @@ describe("trip covers", () => {
     expect(await count("viewer", choose(photo))).toBe(0);
     for (const change of [{ file: "https://evil.test/x.jpg" }, { file: "41/../../x.jpg" }, { file: "41/x.jpg?y" }, { by: " " }, { licence: "All rights reserved" }, { licence: "CC BY-NC 4.0" }, { width: "2000" }, { extra: 1 }, { place: null }])
       await expect(as("editor", choose({ ...photo, ...change })), JSON.stringify(change)).rejects.toMatchObject({ code: "23514" });
+  });
+  it("can be any of Tosder's own photos", async () => {
+    const refused = [];
+    for (const { file, place, by, licence, width } of photos) if (!(await db.query<{ ok: boolean }>("select app.is_photo($1) as ok", [{ file, place, by, licence, width }])).rows[0].ok) refused.push(place);
+    expect(refused).toEqual([]);
   });
   it("can be a picture its owner or an editor uploaded to this trip", async () => {
     expect(await count("editor", use(picture))).toBe(1);

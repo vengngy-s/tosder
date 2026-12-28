@@ -3,7 +3,7 @@
 create function app.is_photo(photo jsonb) returns boolean language sql immutable set search_path = '' as $$
   select coalesce(jsonb_typeof(photo) = 'object' and photo ?& '{file,place,by,licence,width}'::text[] and photo - '{file,place,by,licence,width}'::text[] = '{}'
     and photo ->> 'file' ~ '^[0-9a-f]{2}/[^/?#<>|]{1,200}$' and photo ->> 'place' ~ '\S' and char_length(photo ->> 'place') <= 200 and photo ->> 'by' ~ '\S' and char_length(photo ->> 'by') <= 200
-    and photo ->> 'licence' ~ '^(CC0|Public domain|CC BY(-SA)? [0-9.]+( [A-Za-z]{2,4})?)$' and jsonb_typeof(photo -> 'width') = 'number' and (photo ->> 'width')::numeric between 250 and 100000, false) $$;
+    and photo ->> 'licence' ~ '^(CC0|Public domain|KOGL Type 1|CC BY(-SA)? [0-9.]+( [A-Za-z]{2,4})?)$' and jsonb_typeof(photo -> 'width') = 'number' and (photo ->> 'width')::numeric between 250 and 100000, false) $$;
 alter table public.trips add column cover_photo jsonb check (cover_photo is null or app.is_photo(cover_photo)),
   add column cover_file uuid unique references public.chat_files on delete set null, add constraint one_cover check (cover_photo is null or cover_file is null);
 grant update (cover_photo, cover_file) on public.trips to authenticated;
